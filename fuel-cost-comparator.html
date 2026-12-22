@@ -315,7 +315,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v1.9 · expanded statistics · 22 Dec 2026</footer>
+<footer class="version-footer">v2.0 · tank capacity · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -354,7 +354,8 @@ function loadOptions() {
     quantity: o.quantity ?? 40,
     maxTime: o.maxTime ?? 20,
     journey: o.journey || 'return',
-    radius: o.radius ?? 8
+    radius: o.radius ?? 8,
+    tank: o.tank ?? 50
   };
 }
 
@@ -366,6 +367,7 @@ function saveOptions() {
     maxTime: parseFloat(document.getElementById('optMaxTime').value),
     journey: document.getElementById('optJourney').value,
     radius: parseFloat(document.getElementById('optRadius').value),
+    tank: parseFloat(document.getElementById('optTank').value) || 50,
     vehicle: {
       year: document.getElementById('vehYear').value,
       make: document.getElementById('vehMake').value,
@@ -386,6 +388,7 @@ function applyOptionsToForm() {
   document.getElementById('optMaxTime').value = o.maxTime;
   document.getElementById('optJourney').value = o.journey;
   document.getElementById('optRadius').value = o.radius;
+  document.getElementById('optTank').value = o.tank;
 
   document.getElementById('efficiency').value = o.efficiency;
   document.getElementById('quantity').value = o.quantity;
@@ -892,15 +895,19 @@ function renderStats() {
   // Cost per mile
   const costPerMile = totalDist > 0 ? '£' + (totalSpent / totalDist).toFixed(2) : '—';
 
-  // Distance since last fill + estimated range
+  // Distance since last fill + estimated range (using tank capacity when last fill was full)
   const lastLog = logs[logs.length - 1];
   const distSinceLast = (lastLog && lastLog.odo && fullWithOdo.length) 
     ? (lastLog.odo - fullWithOdo[fullWithOdo.length-1].odo).toFixed(0) + ' miles' 
     : '—';
   let estRange = '—';
-  if (mpgValue && lastLog && lastLog.qty) {
-    const gallonsLeft = lastLog.qty / 4.546;
-    estRange = Math.round(mpgValue * gallonsLeft) + ' miles (est.)';
+  if (mpgValue && opts.tank) {
+    // If last fill was full, assume tank is now at capacity; otherwise use last fill quantity as remaining
+    const litresRemaining = (lastLog && lastLog.full) ? opts.tank : (lastLog?.qty || 0);
+    if (litresRemaining > 0) {
+      const gallonsLeft = litresRemaining / 4.546;
+      estRange = Math.round(mpgValue * gallonsLeft) + ' miles (est.)';
+    }
   }
 
   // Efficiency by journey type
