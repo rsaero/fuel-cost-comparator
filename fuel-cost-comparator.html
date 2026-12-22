@@ -319,7 +319,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v2.4 · fix journey-type MPG · 22 Dec 2026</footer>
+<footer class="version-footer">v2.6 · weighted daily mileage · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -900,7 +900,10 @@ function renderStats() {
       const fuel = fuelLogs
         .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
         .reduce((s,l) => s + (l.qty||0), 0);
-      if (dist > 0 && fuel > 0) segments.push({ dist, fuel, mpg: dist / (fuel / 4.546) });
+      if (dist > 0 && fuel > 0) {
+        const days = (new Date(curr.date) - new Date(prev.date)) / (1000 * 60 * 60 * 24) || 1;
+        segments.push({ dist, fuel, mpg: dist / (fuel / 4.546), daily: dist / days });
+      }
     }
     if (segments.length) {
       // Recency weights: newest = 1.0, then 0.7, 0.5, 0.35, 0.25...
@@ -955,12 +958,19 @@ function renderStats() {
     } else {
       fullTankRange = Math.round(mpgValue * fullGallons) + ' miles (est. full tank)';
     }
-    // Current range still uses the overall weighted MPG
+    // Current range: start from full (or last quantity), then subtract estimated use since last full fill
     let litresNow = (lastLog && lastLog.full) ? opts.tank : (lastLog?.qty || 0);
-    if (lastLog && lastLog.odo && lastFull && lastLog.odo > lastFull.odo && mpgValue) {
-      const milesDriven = lastLog.odo - lastFull.odo;
-      const litresUsed = (milesDriven / mpgValue) * 4.546;
-      litresNow = Math.max(0, litresNow - litresUsed);
+    if (lastFull && lastFull.date && mpgValue) {
+      const daysSince = (Date.now() - new Date(lastFull.date).getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSince > 0.5) {
+        // Recency-weighted average daily miles (same weights as MPG)
+        const weights = segments.map((_, i) => Math.pow(0.7, segments.length - 1 - i));
+        const weightSum = weights.reduce((a,b) => a+b, 0);
+        const avgDailyMiles = segments.reduce((s, seg, i) => s + seg.daily * weights[i], 0) / weightSum;
+        const estMilesDriven = avgDailyMiles * daysSince;
+        const litresUsed = (estMilesDriven / mpgValue) * 4.546;
+        litresNow = Math.max(0, litresNow - litresUsed);
+      }
     }
     if (litresNow > 0) {
       currentRange = Math.round(mpgValue * (litresNow / 4.546)) + ' miles (est. now)';
