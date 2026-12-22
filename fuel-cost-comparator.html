@@ -291,11 +291,11 @@
     </div>
   </div>
 </main>
-<footer class="version-footer">v0.8 · fix missing style close · 22 Dec 2026</footer>
+<footer class="version-footer">v0.9 · switch CORS proxy · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
-// Current price fetch uses a public CORS proxy (corsproxy.io) which is fine for the prototype only.
+// Current price fetch uses a public CORS proxy (proxy.cors.dev) which is fine for the prototype only.
 // Before any wider deployment, replace with one of:
 //   1. Official UK Fuel Finder API (authenticated), or
 //   2. A small backend / Cloudflare Worker that proxies the request, or
@@ -534,7 +534,7 @@ async function routeDistance(lat1, lon1, lat2, lon2) {
 
 async function fetchStations(lat, lon, radiusMiles, fuelCode) {
   const directUrl = `${FUEL_API}?lat=${lat}&lon=${lon}&radius=${radiusMiles}&fuel=${fuelCode}&perPage=50&sort=distance`;
-  const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(directUrl)}`;
+  const proxyUrl = `https://proxy.cors.dev/?${encodeURIComponent(directUrl)}`;
   try {
     const res = await withTimeout(fetch(proxyUrl), 6000);
     if (!res.ok) throw new Error('API error');
