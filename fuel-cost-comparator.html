@@ -315,7 +315,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v1.4 · stats homepage · 22 Dec 2026</footer>
+<footer class="version-footer">v1.5 · edit history entries · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -820,9 +820,17 @@ async function saveLog() {
   } catch (e) { /* silent — temperature optional */ }
 
   const logs = getLogs();
-  logs.push(log);
+  if (editingId) {
+    const idx = logs.findIndex(l => l.id === editingId);
+    if (idx !== -1) logs[idx] = { ...logs[idx], ...log, id: editingId };
+    editingId = null;
+    document.getElementById('saveLog').textContent = 'Save log';
+    alert('Log updated');
+  } else {
+    logs.push(log);
+    alert('Log saved (on this device only)');
+  }
   localStorage.setItem('fuelLogs', JSON.stringify(logs));
-  alert('Log saved (on this device only)');
   // clear non-date fields
   ['logOdo','logQty','logPrice','logLoc','logSpeed','logSoc'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('logJourney').value = '';
@@ -910,7 +918,7 @@ function renderHistory() {
       }
     }
     return `
-    <div class="log-entry">
+    <div class="log-entry" data-id="${l.id}" style="cursor:pointer;">
       <strong>${new Date(l.date).toLocaleString()}</strong> 
       ${l.full ? '<span class="badge">Full</span>' : '<span class="badge">Partial</span>'} 
       ${l.reset ? '<span class="badge">Reset</span>' : ''}
@@ -923,6 +931,37 @@ function renderHistory() {
       </div>
     </div>`;
   }).join('');
+
+  document.querySelectorAll('.log-entry').forEach(el => {
+    el.addEventListener('click', () => editLog(parseInt(el.dataset.id)));
+  });
+}
+
+let editingId = null;
+
+function editLog(id) {
+  const logs = getLogs();
+  const log = logs.find(l => l.id === id);
+  if (!log) return;
+  editingId = id;
+  document.getElementById('logDate').value = log.date || '';
+  document.getElementById('logOdo').value = log.odo ?? '';
+  document.getElementById('logQty').value = log.qty ?? '';
+  document.getElementById('logPrice').value = log.price ?? '';
+  document.getElementById('logLoc').value = log.loc || '';
+  document.getElementById('logSpeed').value = log.speed ?? '';
+  document.getElementById('logJourney').value = log.journey || '';
+  document.getElementById('logFull').checked = !!log.full;
+  document.getElementById('logReset').checked = !!log.reset;
+  document.getElementById('logSoc').value = log.soc ?? '';
+  if (document.getElementById('logEnergyType')) document.getElementById('logEnergyType').value = log.energyType || 'fuel';
+  document.getElementById('saveLog').textContent = 'Update log';
+  // switch to log tab
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#searchView, #logView, #historyView, #optionsView, #statsView').forEach(v => v.classList.remove('active'));
+  document.querySelector('.tab[data-view="logView"]').classList.add('active');
+  document.getElementById('logView').classList.add('active');
+  prepareLogForm();
 }
 
 document.getElementById('logSpeed').addEventListener('input', () => {
