@@ -319,7 +319,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v2.1 · fix missing tank field · 22 Dec 2026</footer>
+<footer class="version-footer">v2.4 · fix journey-type MPG · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -336,6 +336,15 @@
 // MULTI-VEHICLE NOTE:
 // When moving to multiple vehicles, reconfigure the app so vehicle selection and adding
 // new vehicles happen on a dedicated configuration screen, not inside the Options tab.
+//
+// CURRENCY NOTE:
+// Add base currency selection in setup. For transactions in other currencies,
+// automatically convert using a fetched exchange rate for the transaction date
+// if foreign transactions are included.
+//
+// RANGE BIAS NOTE:
+// Review weighted recency + conditions (temperature / journey type similarity)
+// as a future improvement over simple recency weighting for range estimates.
 
 const FUEL_API = 'https://fuelcosts.co.uk/api/stations';
 const VEH_API = 'https://fuelcosts.co.uk/api/vehicles';
@@ -876,45 +885,45 @@ function renderStats() {
   const avgFuelPrice = fuelQty > 0 ? (fuelLogs.reduce((s,l)=>s+(l.price||0),0) / fuelQty).toFixed(3) : '—';
   const avgChargePrice = chargeQty > 0 ? (chargeLogs.reduce((s,l)=>s+(l.price||0),0) / chargeQty).toFixed(3) : '—';
 
-  // Tank-to-tank efficiency
+  // Tank-to-tank efficiency with simple recency weighting
   const fullWithOdo = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
   let realEfficiency = '—';
   let totalDist = 0;
   let mpgValue = null;
   if (fullWithOdo.length >= 2) {
-    const firstOdo = fullWithOdo[0].odo;
-    const lastOdo = fullWithOdo[fullWithOdo.length - 1].odo;
-    totalDist = lastOdo - firstOdo;
-    const fuelUsed = fuelLogs
-      .filter(l => l.odo && l.odo > firstOdo && l.odo <= lastOdo)
-      .reduce((s, l) => s + (l.qty || 0), 0);
-    if (totalDist > 0 && fuelUsed > 0) {
-      const gallons = fuelUsed / 4.546;
-      mpgValue = totalDist / gallons;
-      const l100 = (fuelUsed / totalDist) * 100;
-      realEfficiency = opts.unit === 'mpg' ? mpgValue.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+    // Build segments between consecutive full fills
+    const segments = [];
+    for (let i = 1; i < fullWithOdo.length; i++) {
+      const prev = fullWithOdo[i-1];
+      const curr = fullWithOdo[i];
+      const dist = curr.odo - prev.odo;
+      const fuel = fuelLogs
+        .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
+        .reduce((s,l) => s + (l.qty||0), 0);
+      if (dist > 0 && fuel > 0) segments.push({ dist, fuel, mpg: dist / (fuel / 4.546) });
+    }
+    if (segments.length) {
+      // Recency weights: newest = 1.0, then 0.7, 0.5, 0.35, 0.25...
+      const weights = segments.map((_, i) => Math.pow(0.7, segments.length - 1 - i));
+      const weightSum = weights.reduce((a,b) => a+b, 0);
+      const weightedMpg = segments.reduce((s, seg, i) => s + seg.mpg * weights[i], 0) / weightSum;
+      mpgValue = weightedMpg;
+      totalDist = segments.reduce((s, seg) => s + seg.dist, 0);
+      const l100 = (segments.reduce((s,seg)=>s+seg.fuel,0) / totalDist) * 100;
+      realEfficiency = opts.unit === 'mpg' ? weightedMpg.toFixed(1) + ' MPG (recent-weighted)' : l100.toFixed(1) + ' l/100km';
     }
   }
 
   // Cost per mile
   const costPerMile = totalDist > 0 ? '£' + (totalSpent / totalDist).toFixed(2) : '—';
 
-  // Distance since last fill + estimated range (using tank capacity when last fill was full)
+  // Distance since last full + two range figures
+  const lastFull = fullWithOdo.length ? fullWithOdo[fullWithOdo.length-1] : null;
   const lastLog = logs[logs.length - 1];
-  const distSinceLast = (lastLog && lastLog.odo && fullWithOdo.length) 
-    ? (lastLog.odo - fullWithOdo[fullWithOdo.length-1].odo).toFixed(0) + ' miles' 
+  const distSinceLast = (lastLog && lastLog.odo && lastFull) 
+    ? (lastLog.odo - lastFull.odo).toFixed(0) + ' miles' 
     : '—';
-  let estRange = '—';
-  if (mpgValue && opts.tank) {
-    // If last fill was full, assume tank is now at capacity; otherwise use last fill quantity as remaining
-    const litresRemaining = (lastLog && lastLog.full) ? opts.tank : (lastLog?.qty || 0);
-    if (litresRemaining > 0) {
-      const gallonsLeft = litresRemaining / 4.546;
-      estRange = Math.round(mpgValue * gallonsLeft) + ' miles (est.)';
-    }
-  }
-
-  // Efficiency by journey type
+  // Efficiency by journey type (needed for range band)
   const byJourney = { urban: [], extra: [], highway: [], mixed: [] };
   logs.forEach(l => {
     if (l.journey && byJourney[l.journey] && l.full && l.odo) byJourney[l.journey].push(l);
@@ -924,11 +933,37 @@ function renderStats() {
     if (arr.length >= 2) {
       const sorted = arr.sort((a,b) => a.odo - b.odo);
       const d = sorted[sorted.length-1].odo - sorted[0].odo;
-      const f = arr.reduce((s,l) => s + (l.qty||0), 0);
+      // Fuel used = quantity of fills AFTER the first full of this type
+      const f = sorted.slice(1).reduce((s,l) => s + (l.qty||0), 0);
       if (d > 0 && f > 0) {
         const mpg = d / (f / 4.546);
         journeyEff[type] = opts.unit === 'mpg' ? mpg.toFixed(1) + ' MPG' : ((f/d)*100).toFixed(1) + ' l/100km';
       }
+    }
+  }
+
+  let fullTankRange = '—';
+  let currentRange = '—';
+  if (mpgValue && opts.tank) {
+    const fullGallons = opts.tank / 4.546;
+    // Prefer a range based on journey-type efficiencies when available
+    const typeMpgs = Object.values(journeyEff).map(s => parseFloat(s)).filter(n => !isNaN(n));
+    if (typeMpgs.length >= 2) {
+      const minR = Math.round(Math.min(...typeMpgs) * fullGallons);
+      const maxR = Math.round(Math.max(...typeMpgs) * fullGallons);
+      fullTankRange = minR + ' - ' + maxR + ' miles (by journey type)';
+    } else {
+      fullTankRange = Math.round(mpgValue * fullGallons) + ' miles (est. full tank)';
+    }
+    // Current range still uses the overall weighted MPG
+    let litresNow = (lastLog && lastLog.full) ? opts.tank : (lastLog?.qty || 0);
+    if (lastLog && lastLog.odo && lastFull && lastLog.odo > lastFull.odo && mpgValue) {
+      const milesDriven = lastLog.odo - lastFull.odo;
+      const litresUsed = (milesDriven / mpgValue) * 4.546;
+      litresNow = Math.max(0, litresNow - litresUsed);
+    }
+    if (litresNow > 0) {
+      currentRange = Math.round(mpgValue * (litresNow / 4.546)) + ' miles (est. now)';
     }
   }
 
@@ -949,7 +984,8 @@ function renderStats() {
     <div class="small">Based on full-to-full segments with odometer.</div>
     <div style="margin-top:0.5rem;"><strong>Cost per mile:</strong> ${costPerMile}</div>
     <div style="margin-top:0.5rem;"><strong>Distance since last full:</strong> ${distSinceLast}</div>
-    <div><strong>Est. range remaining:</strong> ${estRange}</div>
+    <div style="margin-top:0.5rem;"><strong>Est. full-tank range:</strong> ${fullTankRange}</div>
+    <div><strong>Est. current range:</strong> ${currentRange}</div>
     <div style="margin-top:0.5rem;"><strong>Efficiency by journey type:</strong></div>
     <div class="small">
       Urban ${journeyEff.urban || '—'} · Extra-urban ${journeyEff.extra || '—'} · Highway ${journeyEff.highway || '—'} · Mixed ${journeyEff.mixed || '—'}
