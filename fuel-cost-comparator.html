@@ -315,7 +315,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v1.5 · edit history entries · 22 Dec 2026</footer>
+<footer class="version-footer">v1.7 · fix tank-to-tank MPG · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -852,12 +852,21 @@ function renderStats() {
   let realEfficiency = '—';
   let totalDist = 0;
   if (fullWithOdo.length >= 2) {
-    totalDist = fullWithOdo[fullWithOdo.length-1].odo - fullWithOdo[0].odo;
-    const fuelUsed = fuelLogs.reduce((s,l) => s + (l.qty||0), 0);
+    // Tank-to-tank: distance between first and last full fill
+    // Fuel used = quantity of fills AFTER the first full (the fuel consumed to cover that distance)
+    const firstOdo = fullWithOdo[0].odo;
+    const lastOdo = fullWithOdo[fullWithOdo.length - 1].odo;
+    totalDist = lastOdo - firstOdo;
+    const fuelUsed = fuelLogs
+      .filter(l => l.odo && l.odo > firstOdo && l.odo <= lastOdo)
+      .reduce((s, l) => s + (l.qty || 0), 0);
     if (totalDist > 0 && fuelUsed > 0) {
+      // UK MPG: miles per gallon (1 UK gal = 4.546 L)
+      const gallons = fuelUsed / 4.546;
+      const mpg = totalDist / gallons;
       const l100 = (fuelUsed / totalDist) * 100;
       const opts = loadOptions();
-      realEfficiency = opts.unit === 'mpg' ? (282.481 / l100).toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+      realEfficiency = opts.unit === 'mpg' ? mpg.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
     }
   }
   const journeyCounts = { urban:0, extra:0, highway:0, mixed:0 };
@@ -961,7 +970,8 @@ function editLog(id) {
   document.querySelectorAll('#searchView, #logView, #historyView, #optionsView, #statsView').forEach(v => v.classList.remove('active'));
   document.querySelector('.tab[data-view="logView"]').classList.add('active');
   document.getElementById('logView').classList.add('active');
-  prepareLogForm();
+  // Do not call prepareLogForm() here — it would overwrite the loaded values
+  updateLogLabels();
 }
 
 document.getElementById('logSpeed').addEventListener('input', () => {
