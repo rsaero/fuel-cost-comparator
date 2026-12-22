@@ -285,8 +285,15 @@
 </main>
 
 <script>
-const FUEL_API = 'https://fuelcosts.co.uk/api/stations';
-const VEH_API = 'https://fuelcosts.co.uk/api/vehicles';
+// PRE-DEPLOYMENT NOTE:
+// Current price fetch uses a public CORS proxy (corsproxy.io) which is fine for the prototype only.
+// Before any wider deployment, replace with one of:
+//   1. Official UK Fuel Finder API (authenticated), or
+//   2. A small backend / Cloudflare Worker that proxies the request, or
+//   3. A commercial CORS-friendly feed.
+// Also implement local caching of stations by coarse location grid so the app can show
+// “Prices last updated X hours ago” when live data is unavailable, falling back to
+// “No recent price data available” only when no cache exists.
 
 const sampleEV = [
   { name: "Gridserve Electric Forecourt", brand: "Gridserve", lat: 51.515, lon: -0.185, price: 0.69 },
@@ -467,21 +474,62 @@ function applyVehicleEfficiency() {
     `Set to ${value.toFixed(1)} ${opts.unit === 'mpg' ? 'MPG' : 'l/100km'} (approximate). Prefer official UK WLTP figures in future versions.`;
 }
 
-async function fetchStations(lat, lon, radiusMiles, fuelCode) {
+// --- Station cache (coarse ~5 km grid) ---
+function gridKey(lat, lon) {
+  return `${Math.round(lat * 20) / 20}_${Math.round(lon * 20) / 20}`;
+}
+function saveStationCache(lat, lon, fuelCode, stations) {
+  const key = `stations_${gridKey(lat, lon)}_${fuelCode}`;
+  const entry = { ts: Date.now(), stations };
+  localStorage.setItem(key, JSON.stringify(entry));
+}
+function loadStationCache(lat, lon, fuelCode, maxAgeHours = 36) {
+  const key = `stations_${gridKey(lat, lon)}_${fuelCode}`;
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
   try {
-    const url = `${FUEL_API}?lat=${lat}&lon=${lon}&radius=${radiusMiles}&fuel=${fuelCode}&perPage=50&sort=distance`;
+    const entry = JSON.parse(raw);
+    const ageHours = (Date.now() - entry.ts) / 3600000;
+    if (ageHours > maxAgeHours) return null;
+    return { stations: entry.stations, ageHours };
+  } catch { return null; }
+}
+
+// --- Routing (OSRM public demo) ---
+async function routeDistance(lat1, lon1, lat2, lon2) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=false`;
     const res = await fetch(url);
+    if (!res.ok) throw new Error('routing failed');
+    const data = await res.json();
+    const route = data.routes?.[0];
+    if (!route) throw new Error('no route');
+    return { km: route.distance / 1000, minutes: route.duration / 60 };
+  } catch (e) {
+    // fallback to haversine estimate
+    const straight = haversine(lat1, lon1, lat2, lon2);
+    return { km: straight * 1.3, minutes: (straight * 1.3 / 40) * 60 };
+  }
+}
+
+async function fetchStations(lat, lon, radiusMiles, fuelCode) {
+  const directUrl = `${FUEL_API}?lat=${lat}&lon=${lon}&radius=${radiusMiles}&fuel=${fuelCode}&perPage=50&sort=distance`;
+  const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(directUrl)}`;
+  try {
+    const res = await fetch(proxyUrl);
     if (!res.ok) throw new Error('API error');
     const data = await res.json();
-    return (data.stations || data.data || []).map(s => ({
+    const list = (data.stations || data.data || []).map(s => ({
       name: s.name || s.tradingName || 'Station',
-      brand: s.brand || s.operator || '',
-      lat: s.lat || s.latitude,
-      lon: s.lon || s.longitude,
-      price: (s.price || s.prices?.[fuelCode] || 0) / 100
+      brand: s.brand || s.operator || s.brand_name || '',
+      lat: s.lat || s.latitude || s.location?.latitude,
+      lon: s.lon || s.longitude || s.location?.longitude,
+      price: (s.price || (s.prices && s.prices.find(p => p.fuel_type === fuelCode)?.price) || 0) / 100
     })).filter(s => s.lat && s.lon && s.price > 0);
+    if (list.length) saveStationCache(lat, lon, fuelCode, list);
+    return list;
   } catch (e) {
-    console.warn('Live API failed, using fallback', e);
+    console.warn('Live API failed', e);
     return null;
   }
 }
@@ -535,6 +583,8 @@ async function calculate() {
 
   document.getElementById('results').innerHTML = '<div class="loading">Loading stations…</div>';
 
+  let usingSample = false;
+  let cacheAgeHours = null;
   let stations = [];
   if (vehicleType === 'ev') {
     stations = sampleEV.map(s => ({ ...s }));
@@ -544,21 +594,28 @@ async function calculate() {
     if (live && live.length) {
       stations = live;
     } else {
-      stations = [
-        { name: "Tesco", brand: "Tesco", lat: 51.512, lon: -0.145, price: 1.429 },
-        { name: "Sainsbury's", brand: "Sainsbury's", lat: 51.498, lon: -0.112, price: 1.419 },
-        { name: "Asda", brand: "Asda", lat: 51.532, lon: -0.078, price: 1.409 },
-        { name: "Shell", brand: "Shell", lat: 51.521, lon: -0.098, price: 1.459 }
-      ];
+      const cached = loadStationCache(lat, lon, fuelCode);
+      if (cached) {
+        stations = cached.stations;
+        cacheAgeHours = cached.ageHours;
+      } else {
+        usingSample = true;
+        stations = [
+          { name: "Tesco (sample)", brand: "Tesco", lat: 51.512, lon: -0.145, price: 1.429 },
+          { name: "Sainsbury's (sample)", brand: "Sainsbury's", lat: 51.498, lon: -0.112, price: 1.419 },
+          { name: "Asda (sample)", brand: "Asda", lat: 51.532, lon: -0.078, price: 1.409 },
+          { name: "Shell (sample)", brand: "Shell", lat: 51.521, lon: -0.098, price: 1.459 }
+        ];
+      }
     }
   }
 
   const results = [];
   for (const s of stations) {
-    const straightKm = haversine(lat, lon, s.lat, s.lon);
-    const roadKm = straightKm * 1.3;
+    const route = await routeDistance(lat, lon, s.lat, s.lon);
+    const roadKm = route.km;
     const tripKm = isReturn ? roadKm * 2 : roadKm;
-    const tripMinutes = (tripKm / 40) * 60;
+    const tripMinutes = isReturn ? route.minutes * 2 : route.minutes;
     if (tripMinutes > maxTime) continue;
 
     const energyUsed = (tripKm / 100) * efficiency;
@@ -584,12 +641,21 @@ async function calculate() {
 
   const container = document.getElementById('results');
   if (!results.length) {
-    container.innerHTML = '<div class="loading">No stations within your time limit.</div>';
+    let msg = 'No stations within your time limit.';
+    if (usingSample) msg = 'Live prices unavailable and no cached data. Sample London stations are outside your time limit.';
+    else if (cacheAgeHours != null) msg = 'No stations within your time limit (using cached prices).';
+    container.innerHTML = `<div class="loading">${msg}</div>`;
     return;
   }
-
   const unitLabel = vehicleType === 'ev' ? 'kWh' : 'litre';
-  container.innerHTML = results.map(r => `
+  let html = '';
+  if (usingSample) {
+    html += '<div class="loading" style="margin-bottom:0.5rem;">Live prices unavailable — showing sample data only.</div>';
+  } else if (cacheAgeHours != null) {
+    const hours = cacheAgeHours < 1 ? Math.round(cacheAgeHours * 60) + ' min' : Math.round(cacheAgeHours) + ' hours';
+    html += `<div class="loading" style="margin-bottom:0.5rem;">Prices last updated ${hours} ago (cached).</div>`;
+  }
+  html += results.map(r => `
     <div class="station" data-lat="${r.lat}" data-lon="${r.lon}">
       <div>
         <h3>${r.name} <span class="badge">${r.brand}</span></h3>
@@ -601,6 +667,7 @@ async function calculate() {
       </div>
     </div>
   `).join('');
+  container.innerHTML = html;
 
   document.querySelectorAll('.station').forEach(el => {
     el.addEventListener('click', () => {
