@@ -63,8 +63,8 @@
   }
   .tab.active { color: var(--accent); font-weight: 600; }
   main { flex: 1; display: flex; overflow: hidden; padding-bottom: 60px; }
-  #searchView, #logView, #historyView, #optionsView { flex: 1; display: none; overflow: auto; }
-  #searchView.active, #logView.active, #historyView.active, #optionsView.active { display: block; }
+  #searchView, #logView, #historyView, #optionsView, #statsView { flex: 1; display: none; overflow: auto; }
+  #searchView.active, #logView.active, #historyView.active, #optionsView.active, #statsView.active { display: block; }
   #map { height: 32vh; min-height: 180px; position: sticky; top: 0; z-index: 20; }
   .controls {
     padding: 1rem;
@@ -132,7 +132,14 @@
 </header>
 
 <main>
-  <div id="searchView" class="active">
+  <div id="statsView" class="active">
+    <div class="history-list">
+      <h2>Statistics</h2>
+      <div id="statsContent" class="summary"></div>
+    </div>
+  </div>
+
+  <div id="searchView">
     <div id="map"></div>
     <div class="controls">
       <div class="grid">
@@ -239,6 +246,7 @@
   <div id="historyView">
     <div class="history-list">
       <h2>History</h2>
+      <p class="small" style="margin-top:0;">Individual fill-ups and charges (newest first). Statistics are summarised on the Stats tab.</p>
       <div id="historySummary" class="summary"></div>
       <div id="historyList"></div>
     </div>
@@ -301,12 +309,13 @@
   </div>
 </main>
 <nav class="tabs">
-  <button class="tab active" data-view="searchView">Search</button>
+  <button class="tab active" data-view="statsView">Stats</button>
+  <button class="tab" data-view="searchView">Search</button>
   <button class="tab" data-view="logView">Log</button>
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v1.3 · expanded vehicle list · 22 Dec 2026</footer>
+<footer class="version-footer">v1.4 · stats homepage · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -319,6 +328,10 @@
 // Add auto-suggestion of filling station or charging station based on location data (if available).
 // Use the selected fill-up type (or vehicle type if not hybrid) to decide whether to suggest
 // a fuel station or a charging station.
+//
+// MULTI-VEHICLE NOTE:
+// When moving to multiple vehicles, reconfigure the app so vehicle selection and adding
+// new vehicles happen on a dedicated configuration screen, not inside the Options tab.
 
 const FUEL_API = 'https://fuelcosts.co.uk/api/stations';
 const VEH_API = 'https://fuelcosts.co.uk/api/vehicles';
@@ -735,11 +748,12 @@ async function calculate() {
 document.querySelectorAll('.tab').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('#searchView, #logView, #historyView, #optionsView').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('#searchView, #logView, #historyView, #optionsView, #statsView').forEach(v => v.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(btn.dataset.view).classList.add('active');
     if (btn.dataset.view === 'searchView') setTimeout(() => map.invalidateSize(), 100);
     if (btn.dataset.view === 'historyView') renderHistory();
+    if (btn.dataset.view === 'statsView') renderStats();
     if (btn.dataset.view === 'logView') prepareLogForm();
   });
 });
@@ -814,6 +828,41 @@ async function saveLog() {
   document.getElementById('logJourney').value = '';
   document.getElementById('logFull').checked = true;
   document.getElementById('logReset').checked = false;
+}
+
+function renderStats() {
+  const logs = getLogs().sort((a,b) => new Date(a.date) - new Date(b.date));
+  const el = document.getElementById('statsContent');
+  if (!logs.length) {
+    el.innerHTML = 'No logs yet. Add some fill-ups or charges to see statistics.';
+    return;
+  }
+  const totalSpent = logs.reduce((s, l) => s + (l.price || 0), 0);
+  const fuelLogs = logs.filter(l => l.energyType !== 'charge');
+  const chargeLogs = logs.filter(l => l.energyType === 'charge');
+  const fullWithOdo = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  let realEfficiency = '—';
+  let totalDist = 0;
+  if (fullWithOdo.length >= 2) {
+    totalDist = fullWithOdo[fullWithOdo.length-1].odo - fullWithOdo[0].odo;
+    const fuelUsed = fuelLogs.reduce((s,l) => s + (l.qty||0), 0);
+    if (totalDist > 0 && fuelUsed > 0) {
+      const l100 = (fuelUsed / totalDist) * 100;
+      const opts = loadOptions();
+      realEfficiency = opts.unit === 'mpg' ? (282.481 / l100).toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+    }
+  }
+  const journeyCounts = { urban:0, extra:0, highway:0, mixed:0 };
+  logs.forEach(l => { if (l.journey && journeyCounts[l.journey] != null) journeyCounts[l.journey]++; });
+  el.innerHTML = `
+    <div><strong>Total spent:</strong> £${totalSpent.toFixed(2)}</div>
+    <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
+    <div style="margin-top:0.6rem;"><strong>Real-world efficiency:</strong> ${realEfficiency}</div>
+    <div class="small">Based on full-to-full segments with odometer.</div>
+    <div style="margin-top:0.6rem;"><strong>Journey types logged:</strong></div>
+    <div class="small">Urban ${journeyCounts.urban} · Extra-urban ${journeyCounts.extra} · Highway ${journeyCounts.highway} · Mixed ${journeyCounts.mixed}</div>
+    <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
+  `;
 }
 
 function renderHistory() {
@@ -939,6 +988,7 @@ try {
   initMap();
   applyOptionsToForm();
   loadYears();
+  renderStats();
   calculate();
 } catch (err) {
   console.error(err);
