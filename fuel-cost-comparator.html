@@ -289,7 +289,7 @@
     </div>
   </div>
 </main>
-<footer class="version-footer">v0.5 · timeouts + route limit · 22 Dec 2026</footer>
+<footer class="version-footer">v0.7 · sw cache bump + safer init · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -301,6 +301,9 @@
 // Also implement local caching of stations by coarse location grid so the app can show
 // “Prices last updated X hours ago” when live data is unavailable, falling back to
 // “No recent price data available” only when no cache exists.
+
+const FUEL_API = 'https://fuelcosts.co.uk/api/stations';
+const VEH_API = 'https://fuelcosts.co.uk/api/vehicles';
 
 const sampleEV = [
   { name: "Gridserve Electric Forecourt", brand: "Gridserve", lat: 51.515, lon: -0.185, price: 0.69 },
@@ -893,10 +896,15 @@ document.getElementById('vehModel').addEventListener('change', applyVehicleEffic
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
-initMap();
-applyOptionsToForm();
-loadYears();
-calculate();
+try {
+  initMap();
+  applyOptionsToForm();
+  loadYears();
+  calculate();
+} catch (err) {
+  console.error(err);
+  document.body.insertAdjacentHTML('beforeend', '<div style="padding:1rem;color:#f87171;">App error: ' + err.message + '</div>');
+}
 </script>
 </body>
 </html>
