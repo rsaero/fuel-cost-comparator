@@ -319,7 +319,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v2.7 · fix stats blank page · 22 Dec 2026</footer>
+<footer class="version-footer">v2.8 · fix vehicle save + efficiency · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -408,6 +408,17 @@ function applyOptionsToForm() {
   document.getElementById('maxTime').value = o.maxTime;
   document.getElementById('journeyType').value = o.journey;
   if (o.vehicle?.type) document.getElementById('vehicleType').value = o.vehicle.type;
+
+  // Restore year / make / model if saved
+  if (o.vehicle?.year) {
+    document.getElementById('vehYear').value = o.vehicle.year;
+    loadMakes();
+    if (o.vehicle.make) {
+      document.getElementById('vehMake').value = o.vehicle.make;
+      loadModels();
+      if (o.vehicle.model) document.getElementById('vehModel').value = o.vehicle.model;
+    }
+  }
   updateUnits();
 }
 
@@ -537,9 +548,31 @@ function applyVehicleEfficiency() {
   const opts = loadOptions();
   let value = vehicleData.efficiency[model] || vehicleData.efficiency.default;
   if (opts.unit === 'mpg') value = 282.481 / value;
-  document.getElementById('efficiency').value = value.toFixed(1);
+  const rounded = value.toFixed(1);
+  document.getElementById('efficiency').value = rounded;
+  document.getElementById('optEfficiency').value = rounded;
   document.getElementById('vehNote').textContent = 
-    `Set to ${value.toFixed(1)} ${opts.unit === 'mpg' ? 'MPG' : 'l/100km'} (approximate). Prefer official UK WLTP figures in future versions.`;
+    `Set to ${rounded} ${opts.unit === 'mpg' ? 'MPG' : 'l/100km'} (approximate). Prefer official UK WLTP figures in future versions.`;
+  // Persist immediately
+  saveOptions();
+}
+
+// Prefer calculated real-world MPG when available
+function preferCalculatedEfficiency() {
+  const logs = getLogs().filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  if (logs.length < 2) return;
+  const first = logs[0].odo;
+  const last = logs[logs.length-1].odo;
+  const dist = last - first;
+  const fuel = getLogs().filter(l => l.energyType !== 'charge' && l.odo > first && l.odo <= last)
+    .reduce((s,l) => s + (l.qty||0), 0);
+  if (dist > 0 && fuel > 0) {
+    const mpg = dist / (fuel / 4.546);
+    const opts = loadOptions();
+    const value = opts.unit === 'mpg' ? mpg : (fuel / dist) * 100;
+    document.getElementById('efficiency').value = value.toFixed(1);
+    document.getElementById('optEfficiency').value = value.toFixed(1);
+  }
 }
 
 // --- Station cache (coarse ~5 km grid) ---
@@ -1159,7 +1192,10 @@ document.getElementById('geoBtn').addEventListener('click', () => {
   );
 });
 
-document.getElementById('vehicleType').addEventListener('change', updateUnits);
+document.getElementById('vehicleType').addEventListener('change', () => {
+  updateUnits();
+  saveOptions();
+});
 document.getElementById('calcBtn').addEventListener('click', calculate);
 document.getElementById('saveOpts').addEventListener('click', saveOptions);
 
@@ -1176,6 +1212,7 @@ try {
   applyOptionsToForm();
   loadYears();
   renderStats();
+  preferCalculatedEfficiency();
   calculate();
 } catch (err) {
   console.error(err);
