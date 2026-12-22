@@ -319,7 +319,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v2.8 · fix vehicle save + efficiency · 22 Dec 2026</footer>
+<footer class="version-footer">v2.9 · split efficiency figures · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -921,6 +921,7 @@ function renderStats() {
   // Tank-to-tank efficiency with simple recency weighting
   const fullWithOdo = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
   let realEfficiency = '—';
+  let overallEfficiency = '—';
   let totalDist = 0;
   let mpgValue = null;
   let segments = [];
@@ -945,8 +946,11 @@ function renderStats() {
       const weightedMpg = segments.reduce((s, seg, i) => s + seg.mpg * weights[i], 0) / weightSum;
       mpgValue = weightedMpg;
       totalDist = segments.reduce((s, seg) => s + seg.dist, 0);
-      const l100 = (segments.reduce((s,seg)=>s+seg.fuel,0) / totalDist) * 100;
-      realEfficiency = opts.unit === 'mpg' ? weightedMpg.toFixed(1) + ' MPG (recent-weighted)' : l100.toFixed(1) + ' l/100km';
+      const totalFuel = segments.reduce((s,seg)=>s+seg.fuel,0);
+      const overallMpg = totalDist / (totalFuel / 4.546);
+      const l100 = (totalFuel / totalDist) * 100;
+      realEfficiency = opts.unit === 'mpg' ? weightedMpg.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+      overallEfficiency = opts.unit === 'mpg' ? overallMpg.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
     }
   }
 
@@ -1023,7 +1027,8 @@ function renderStats() {
     <div><strong>Total spent:</strong> £${totalSpent.toFixed(2)}</div>
     <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
     <div style="margin-top:0.5rem;"><strong>Avg price:</strong> ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
-    <div style="margin-top:0.5rem;"><strong>Real-world efficiency:</strong> ${realEfficiency}</div>
+    <div style="margin-top:0.5rem;"><strong>Recent-weighted efficiency:</strong> ${realEfficiency}</div>
+    <div><strong>Total history efficiency:</strong> ${overallEfficiency}</div>
     <div class="small">Based on full-to-full segments with odometer.</div>
     <div style="margin-top:0.5rem;"><strong>Cost per mile:</strong> ${costPerMile}</div>
     <div style="margin-top:0.5rem;"><strong>Distance since last full:</strong> ${distSinceLast}</div>
