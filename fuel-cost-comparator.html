@@ -315,7 +315,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v1.8 · true period temperature · 22 Dec 2026</footer>
+<footer class="version-footer">v1.9 · expanded statistics · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -858,15 +858,23 @@ function renderStats() {
     el.innerHTML = 'No logs yet. Add some fill-ups or charges to see statistics.';
     return;
   }
+  const opts = loadOptions();
   const totalSpent = logs.reduce((s, l) => s + (l.price || 0), 0);
   const fuelLogs = logs.filter(l => l.energyType !== 'charge');
   const chargeLogs = logs.filter(l => l.energyType === 'charge');
+
+  // Average cost per litre / kWh
+  const fuelQty = fuelLogs.reduce((s,l) => s + (l.qty||0), 0);
+  const chargeQty = chargeLogs.reduce((s,l) => s + (l.qty||0), 0);
+  const avgFuelPrice = fuelQty > 0 ? (fuelLogs.reduce((s,l)=>s+(l.price||0),0) / fuelQty).toFixed(3) : '—';
+  const avgChargePrice = chargeQty > 0 ? (chargeLogs.reduce((s,l)=>s+(l.price||0),0) / chargeQty).toFixed(3) : '—';
+
+  // Tank-to-tank efficiency
   const fullWithOdo = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
   let realEfficiency = '—';
   let totalDist = 0;
+  let mpgValue = null;
   if (fullWithOdo.length >= 2) {
-    // Tank-to-tank: distance between first and last full fill
-    // Fuel used = quantity of fills AFTER the first full (the fuel consumed to cover that distance)
     const firstOdo = fullWithOdo[0].odo;
     const lastOdo = fullWithOdo[fullWithOdo.length - 1].odo;
     totalDist = lastOdo - firstOdo;
@@ -874,23 +882,68 @@ function renderStats() {
       .filter(l => l.odo && l.odo > firstOdo && l.odo <= lastOdo)
       .reduce((s, l) => s + (l.qty || 0), 0);
     if (totalDist > 0 && fuelUsed > 0) {
-      // UK MPG: miles per gallon (1 UK gal = 4.546 L)
       const gallons = fuelUsed / 4.546;
-      const mpg = totalDist / gallons;
+      mpgValue = totalDist / gallons;
       const l100 = (fuelUsed / totalDist) * 100;
-      const opts = loadOptions();
-      realEfficiency = opts.unit === 'mpg' ? mpg.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+      realEfficiency = opts.unit === 'mpg' ? mpgValue.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
     }
   }
-  const journeyCounts = { urban:0, extra:0, highway:0, mixed:0 };
-  logs.forEach(l => { if (l.journey && journeyCounts[l.journey] != null) journeyCounts[l.journey]++; });
+
+  // Cost per mile
+  const costPerMile = totalDist > 0 ? '£' + (totalSpent / totalDist).toFixed(2) : '—';
+
+  // Distance since last fill + estimated range
+  const lastLog = logs[logs.length - 1];
+  const distSinceLast = (lastLog && lastLog.odo && fullWithOdo.length) 
+    ? (lastLog.odo - fullWithOdo[fullWithOdo.length-1].odo).toFixed(0) + ' miles' 
+    : '—';
+  let estRange = '—';
+  if (mpgValue && lastLog && lastLog.qty) {
+    const gallonsLeft = lastLog.qty / 4.546;
+    estRange = Math.round(mpgValue * gallonsLeft) + ' miles (est.)';
+  }
+
+  // Efficiency by journey type
+  const byJourney = { urban: [], extra: [], highway: [], mixed: [] };
+  logs.forEach(l => {
+    if (l.journey && byJourney[l.journey] && l.full && l.odo) byJourney[l.journey].push(l);
+  });
+  const journeyEff = {};
+  for (const [type, arr] of Object.entries(byJourney)) {
+    if (arr.length >= 2) {
+      const sorted = arr.sort((a,b) => a.odo - b.odo);
+      const d = sorted[sorted.length-1].odo - sorted[0].odo;
+      const f = arr.reduce((s,l) => s + (l.qty||0), 0);
+      if (d > 0 && f > 0) {
+        const mpg = d / (f / 4.546);
+        journeyEff[type] = opts.unit === 'mpg' ? mpg.toFixed(1) + ' MPG' : ((f/d)*100).toFixed(1) + ' l/100km';
+      }
+    }
+  }
+
+  // Simple temperature vs efficiency note
+  let tempNote = '';
+  const withTemp = logs.filter(l => l.temp != null && l.full);
+  if (withTemp.length >= 4) {
+    const cold = withTemp.filter(l => l.temp < 10);
+    const mild = withTemp.filter(l => l.temp >= 10);
+    if (cold.length && mild.length) tempNote = 'More data needed for a reliable temperature comparison.';
+  }
+
   el.innerHTML = `
     <div><strong>Total spent:</strong> £${totalSpent.toFixed(2)}</div>
     <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
-    <div style="margin-top:0.6rem;"><strong>Real-world efficiency:</strong> ${realEfficiency}</div>
+    <div style="margin-top:0.5rem;"><strong>Avg price:</strong> ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
+    <div style="margin-top:0.5rem;"><strong>Real-world efficiency:</strong> ${realEfficiency}</div>
     <div class="small">Based on full-to-full segments with odometer.</div>
-    <div style="margin-top:0.6rem;"><strong>Journey types logged:</strong></div>
-    <div class="small">Urban ${journeyCounts.urban} · Extra-urban ${journeyCounts.extra} · Highway ${journeyCounts.highway} · Mixed ${journeyCounts.mixed}</div>
+    <div style="margin-top:0.5rem;"><strong>Cost per mile:</strong> ${costPerMile}</div>
+    <div style="margin-top:0.5rem;"><strong>Distance since last full:</strong> ${distSinceLast}</div>
+    <div><strong>Est. range remaining:</strong> ${estRange}</div>
+    <div style="margin-top:0.5rem;"><strong>Efficiency by journey type:</strong></div>
+    <div class="small">
+      Urban ${journeyEff.urban || '—'} · Extra-urban ${journeyEff.extra || '—'} · Highway ${journeyEff.highway || '—'} · Mixed ${journeyEff.mixed || '—'}
+    </div>
+    ${tempNote ? '<div style="margin-top:0.5rem;" class="small">' + tempNote + '</div>' : ''}
     <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
   `;
 }
