@@ -211,6 +211,16 @@
           <label>Average speed (optional)</label>
           <input id="logSpeed" type="number" step="1" placeholder="mph or km/h">
         </div>
+        <div>
+          <label>Journey type</label>
+          <select id="logJourney">
+            <option value="">—</option>
+            <option value="urban">Urban</option>
+            <option value="extra">Extra-urban</option>
+            <option value="highway">Highway</option>
+            <option value="mixed">Mixed</option>
+          </select>
+        </div>
       </div>
       <div style="margin: 0.75rem 0;">
         <label><input type="checkbox" id="logFull" checked> Filled / charged to full</label>
@@ -291,7 +301,7 @@
     </div>
   </div>
 </main>
-<footer class="version-footer">v0.9 · switch CORS proxy · 22 Dec 2026</footer>
+<footer class="version-footer">v1.0 · logging improvements · 22 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -762,7 +772,8 @@ async function saveLog() {
     alert('Quantity and price are required');
     return;
   }
-  // Attempt to record temperature (Open-Meteo, no key required)
+  // Temperature: average of this fill and the previous fill (if both have temps)
+  // For a better period average we store the current temp and compute mean in history
   try {
     let lat = 51.5074, lon = -0.1278;
     if (log.loc && log.loc.includes(',')) {
@@ -783,6 +794,7 @@ async function saveLog() {
   alert('Log saved (on this device only)');
   // clear non-date fields
   ['logOdo','logQty','logPrice','logLoc','logSpeed','logSoc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('logJourney').value = '';
   document.getElementById('logFull').checked = true;
   document.getElementById('logReset').checked = false;
 }
@@ -833,8 +845,16 @@ function renderHistory() {
     }
     return `
     <div class="log-entry">
-      <strong>${new Date(l.date).toLocaleString()}</strong> ${l.full ? '<span class="badge">Full</span>' : '<span class="badge">Partial</span>'} ${l.reset ? '<span class="badge">Reset</span>' : ''}
-      <div class="meta">Odo: ${l.odo ?? '—'} · ${l.energyType === 'charge' ? 'Charge' : 'Fuel'}: ${l.qty} · £${l.price?.toFixed(2)} ${l.loc ? '· ' + l.loc : ''} ${l.journey ? '· ' + l.journey : ''} ${l.soc != null ? '· SoC ' + l.soc + '%' : ''} · Period avg temp: ${avgTemp}</div>
+      <strong>${new Date(l.date).toLocaleString()}</strong> 
+      ${l.full ? '<span class="badge">Full</span>' : '<span class="badge">Partial</span>'} 
+      ${l.reset ? '<span class="badge">Reset</span>' : ''}
+      ${l.journey ? '<span class="badge">' + l.journey + '</span>' : ''}
+      <div class="meta">
+        Odo: ${l.odo ?? '—'} · ${l.energyType === 'charge' ? 'Charge' : 'Fuel'}: ${l.qty} · £${l.price?.toFixed(2)}
+        ${l.loc ? ' · ' + l.loc : ''}
+        ${l.soc != null ? ' · SoC ' + l.soc + '%' : ''}
+        · Period avg temp: ${avgTemp}
+      </div>
     </div>`;
   }).join('');
 }
