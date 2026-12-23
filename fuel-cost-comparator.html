@@ -362,7 +362,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.6 · custom station suggestion list · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.8 · fix journey-type efficiency · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1059,22 +1059,26 @@ function renderStats() {
   const distSinceLast = (lastLog && lastLog.odo && lastFull) 
     ? (lastLog.odo - lastFull.odo).toFixed(0) + ' miles' 
     : '—';
-  // Efficiency by journey type (needed for range band)
-  const byJourney = { urban: [], extra: [], highway: [], mixed: [] };
-  logs.forEach(l => {
-    if (l.journey && byJourney[l.journey] && l.full && l.odo) byJourney[l.journey].push(l);
-  });
+  // Efficiency by journey type — attribute each full-to-full segment to the journey type of the ending fill
   const journeyEff = {};
-  for (const [type, arr] of Object.entries(byJourney)) {
-    if (arr.length >= 2) {
-      const sorted = arr.sort((a,b) => a.odo - b.odo);
-      const d = sorted[sorted.length-1].odo - sorted[0].odo;
-      // Fuel used = quantity of fills AFTER the first full of this type
-      const f = sorted.slice(1).reduce((s,l) => s + (l.qty||0), 0);
-      if (d > 0 && f > 0) {
-        const mpg = d / (f / 4.546);
-        journeyEff[type] = opts.unit === 'mpg' ? mpg.toFixed(1) + ' MPG' : ((f/d)*100).toFixed(1) + ' l/100km';
-      }
+  const typeSegments = { urban: [], extra: [], highway: [], mixed: [] };
+  const fulls = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    const fuel = fuelLogs
+      .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
+      .reduce((s,l) => s + (l.qty||0), 0);
+    if (dist > 0 && fuel > 0 && curr.journey && typeSegments[curr.journey]) {
+      const mpg = dist / (fuel / 4.546);
+      typeSegments[curr.journey].push(mpg);
+    }
+  }
+  for (const [type, arr] of Object.entries(typeSegments)) {
+    if (arr.length) {
+      const avg = arr.reduce((a,b) => a+b, 0) / arr.length;
+      journeyEff[type] = opts.unit === 'mpg' ? avg.toFixed(1) + ' MPG' : ((282.481 / avg)).toFixed(1) + ' l/100km';
     }
   }
 
