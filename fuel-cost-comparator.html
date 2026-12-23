@@ -307,8 +307,10 @@
         </div>
       </div>
       <button class="primary" id="saveOpts">Save defaults</button>
+      <button class="primary" id="loadSample" style="background:#475569; margin-left:0.5rem;">Load sample diesel data</button>
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
-      <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.</p>
+      <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
+      Sample data is for testing only and will replace your current logs.</p>
     </div>
   </div>
 </main>
@@ -319,7 +321,7 @@
   <button class="tab" data-view="historyView">History</button>
   <button class="tab" data-view="optionsView">Options</button>
 </nav>
-<footer class="version-footer">v2.9 · split efficiency figures · 22 Dec 2026</footer>
+<footer class="version-footer">v3.0 · sample diesel data · 23 Dec 2026</footer>
 
 <script>
 // PRE-DEPLOYMENT NOTE:
@@ -1203,6 +1205,20 @@ document.getElementById('vehicleType').addEventListener('change', () => {
 });
 document.getElementById('calcBtn').addEventListener('click', calculate);
 document.getElementById('saveOpts').addEventListener('click', saveOptions);
+document.getElementById('loadSample')?.addEventListener('click', async () => {
+  if (!confirm('Replace current logs with sample UK diesel data?')) return;
+  try {
+    const res = await fetch('./sample-diesel-logs.json');
+    if (!res.ok) throw new Error('Sample file not found');
+    const data = await res.json();
+    localStorage.setItem('fuelLogs', JSON.stringify(data));
+    alert('Sample data loaded. Switch to Stats or History to see it.');
+    renderStats();
+    renderHistory();
+  } catch (e) {
+    alert('Could not load sample data: ' + e.message);
+  }
+});
 
 document.getElementById('vehYear').addEventListener('change', loadMakes);
 document.getElementById('vehMake').addEventListener('change', loadModels);

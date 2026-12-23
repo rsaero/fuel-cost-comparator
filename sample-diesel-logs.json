@@ -1,0 +1,12 @@
+[
+  {"id":1700000000001,"date":"2026-09-02T08:15","odo":48210,"qty":45.2,"price":76.84,"loc":"Tesco, Reading","full":true,"reset":true,"journey":"extra","energyType":"fuel","temp":16.2,"speed":42},
+  {"id":1700000000002,"date":"2026-09-14T18:40","odo":48580,"qty":38.6,"price":65.62,"loc":"Shell, M4 Services","full":true,"reset":false,"journey":"highway","energyType":"fuel","temp":15.1,"speed":68},
+  {"id":1700000000003,"date":"2026-09-28T07:50","odo":48890,"qty":32.1,"price":54.57,"loc":"Sainsbury's, Swindon","full":true,"reset":false,"journey":"extra","energyType":"fuel","temp":13.4,"speed":38},
+  {"id":1700000000004,"date":"2026-10-11T12:20","odo":49140,"qty":28.4,"price":48.28,"loc":"Asda, Bristol","full":false,"reset":false,"journey":"urban","energyType":"fuel","temp":12.0,"speed":22},
+  {"id":1700000000005,"date":"2026-10-22T19:05","odo":49470,"qty":41.8,"price":71.06,"loc":"Esso, Bath","full":true,"reset":false,"journey":"mixed","energyType":"fuel","temp":11.2,"speed":35},
+  {"id":1700000000006,"date":"2026-11-05T08:30","odo":49820,"qty":36.9,"price":62.73,"loc":"BP, M5 Services","full":true,"reset":false,"journey":"highway","energyType":"fuel","temp":9.8,"speed":72},
+  {"id":1700000000007,"date":"2026-11-18T17:45","odo":50110,"qty":29.5,"price":50.15,"loc":"Tesco, Cheltenham","full":true,"reset":false,"journey":"extra","energyType":"fuel","temp":8.1,"speed":41},
+  {"id":1700000000008,"date":"2026-11-29T09:10","odo":50340,"qty":22.7,"price":38.59,"loc":"Sainsbury's, Gloucester","full":false,"reset":false,"journey":"urban","energyType":"fuel","temp":6.5,"speed":18},
+  {"id":1700000000009,"date":"2026-12-07T21:37","odo":50680,"qty":34.8,"price":59.16,"loc":"Esso, Crawley","full":true,"reset":false,"journey":"extra","energyType":"fuel","temp":5.9,"speed":39},
+  {"id":1700000000010,"date":"2026-12-18T14:25","odo":51040,"qty":39.2,"price":66.64,"loc":"Shell, M25 Services","full":true,"reset":false,"journey":"highway","energyType":"fuel","temp":4.8,"speed":65}
+]
