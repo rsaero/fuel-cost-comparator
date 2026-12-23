@@ -111,15 +111,27 @@
   .station {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 0.85rem;
-    margin-bottom: 0.6rem;
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.4rem;
+    gap: 0.5rem;
     cursor: pointer;
+    transition: border-color 0.15s;
   }
   .station:hover { border-color: var(--accent); }
+  .log-entry {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.7rem;
+    cursor: pointer;
+  }
+  .log-entry:hover { border-color: var(--accent); }
+  .log-entry strong { font-size: 0.95rem; }
+  .log-entry .meta { margin-top: 0.3rem; line-height: 1.4; }
   .station h3 { margin: 0 0 0.2rem 0; font-size: 1rem; }
   .meta { color: var(--muted); font-size: 0.8rem; }
   .total { font-size: 1.3rem; font-weight: 700; color: var(--green); text-align: right; }
@@ -325,16 +337,16 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.1 · UI polish (touch, icons, cards, empty states) · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.2 · card layouts + modern icons · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
 <nav class="tabs">
-  <button class="tab active" data-view="statsView"><span class="icon">📊</span>Stats</button>
-  <button class="tab" data-view="searchView"><span class="icon">🔍</span>Search</button>
-  <button class="tab" data-view="logView"><span class="icon">➕</span>Log</button>
-  <button class="tab" data-view="historyView"><span class="icon">📋</span>History</button>
-  <button class="tab" data-view="optionsView"><span class="icon">⚙️</span>Options</button>
+  <button class="tab active" data-view="statsView"><span class="icon">▣</span>Stats</button>
+  <button class="tab" data-view="searchView"><span class="icon">⌖</span>Search</button>
+  <button class="tab" data-view="logView"><span class="icon">＋</span>Log</button>
+  <button class="tab" data-view="historyView"><span class="icon">☰</span>History</button>
+  <button class="tab" data-view="optionsView"><span class="icon">⚙</span>Options</button>
 </nav>
 <footer class="version-footer">v3.0 · sample diesel data · 23 Dec 2026</footer>
 
