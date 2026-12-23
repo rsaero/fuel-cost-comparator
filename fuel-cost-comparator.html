@@ -242,7 +242,9 @@
         <div>
           <label>Location (optional)</label>
           <input id="logLoc" placeholder="lat, lon or station name" autocomplete="off">
-          <div id="stationSuggestList" class="suggest-list" style="display:none;"></div>
+          <select id="stationQuickPick" style="margin-top:0.4rem; display:none;">
+            <option value="">— Previous stations —</option>
+          </select>
           <div class="small" id="stationSuggestNote" style="margin-top:0.25rem;"></div>
         </div>
       </div>
@@ -878,33 +880,26 @@ function updateStationSuggestions() {
     }
   });
   const note = document.getElementById('stationSuggestNote');
-  const listEl = document.getElementById('stationSuggestList');
-  if (seen.size) {
-    note.textContent = seen.size + ' previous station' + (seen.size === 1 ? '' : 's') + ' — tap the field to see them.';
+  const select = document.getElementById('stationQuickPick');
+  select.innerHTML = '<option value="">— Previous stations —</option>';
+  if (stations.length) {
+    stations.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      select.appendChild(opt);
+    });
+    select.style.display = 'block';
+    note.textContent = stations.length + ' previous station' + (stations.length === 1 ? '' : 's') + ' — pick from the list or type a new name.';
   } else {
+    select.style.display = 'none';
     note.textContent = 'No previous stations yet. Enter a name or lat, lon.';
   }
-  // Store for filtering
-  window._stationList = stations;
-
-  function showSuggestions(filter) {
-    const f = (filter || '').toLowerCase();
-    const matches = stations.filter(s => s.toLowerCase().includes(f));
-    if (!matches.length) { listEl.style.display = 'none'; return; }
-    listEl.innerHTML = matches.map(s => `<div class="suggest-item">${s}</div>`).join('');
-    listEl.style.display = 'block';
-    listEl.querySelectorAll('.suggest-item').forEach(el => {
-      el.addEventListener('click', () => {
-        document.getElementById('logLoc').value = el.textContent;
-        listEl.style.display = 'none';
-      });
-    });
-  }
-
-  const input = document.getElementById('logLoc');
-  input.onfocus = () => showSuggestions(input.value);
-  input.oninput = () => showSuggestions(input.value);
-  input.onblur = () => setTimeout(() => { listEl.style.display = 'none'; }, 200);
+  select.onchange = () => {
+    if (select.value) {
+      document.getElementById('logLoc').value = select.value;
+    }
+  };
 }
 
 function prepareLogForm() {
