@@ -362,7 +362,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.8 · fix journey-type efficiency · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.9 · weighted speed journey classification · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1059,7 +1059,7 @@ function renderStats() {
   const distSinceLast = (lastLog && lastLog.odo && lastFull) 
     ? (lastLog.odo - lastFull.odo).toFixed(0) + ' miles' 
     : '—';
-  // Efficiency by journey type — attribute each full-to-full segment to the journey type of the ending fill
+  // Efficiency by journey type — derive type from mileage-weighted average speed across the segment
   const journeyEff = {};
   const typeSegments = { urban: [], extra: [], highway: [], mixed: [] };
   const fulls = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
@@ -1067,12 +1067,36 @@ function renderStats() {
     const prev = fulls[i-1];
     const curr = fulls[i];
     const dist = curr.odo - prev.odo;
-    const fuel = fuelLogs
+    const segmentFills = fuelLogs
       .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
-      .reduce((s,l) => s + (l.qty||0), 0);
-    if (dist > 0 && fuel > 0 && curr.journey && typeSegments[curr.journey]) {
+      .sort((a,b) => a.odo - b.odo);
+    const fuel = segmentFills.reduce((s,l) => s + (l.qty||0), 0);
+    if (dist <= 0 || fuel <= 0) continue;
+
+    // Mileage-weighted average speed across fills in the segment
+    let weightedSpeed = 0, weightSum = 0;
+    let lastOdo = prev.odo;
+    segmentFills.forEach(f => {
+      if (f.speed && f.odo > lastOdo) {
+        const miles = f.odo - lastOdo;
+        weightedSpeed += f.speed * miles;
+        weightSum += miles;
+        lastOdo = f.odo;
+      }
+    });
+    const avgSpeed = weightSum > 0 ? weightedSpeed / weightSum : null;
+
+    // Classify from weighted speed (or fall back to ending fill's label)
+    let derived = curr.journey || 'mixed';
+    if (avgSpeed != null) {
+      if (avgSpeed < 30) derived = 'urban';
+      else if (avgSpeed < 45) derived = 'mixed';
+      else if (avgSpeed <= 55) derived = 'extra';
+      else derived = 'highway';
+    }
+    if (typeSegments[derived]) {
       const mpg = dist / (fuel / 4.546);
-      typeSegments[curr.journey].push(mpg);
+      typeSegments[derived].push(mpg);
     }
   }
   for (const [type, arr] of Object.entries(typeSegments)) {
