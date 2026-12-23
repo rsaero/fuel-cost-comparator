@@ -270,9 +270,8 @@
           <select id="logJourney">
             <option value="">—</option>
             <option value="urban">Urban</option>
-            <option value="extra">Extra-urban</option>
-            <option value="highway">Highway</option>
             <option value="mixed">Mixed</option>
+            <option value="highway">Highway</option>
           </select>
         </div>
       </div>
@@ -362,7 +361,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.9 · weighted speed journey classification · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.0 · three categories (Urban / Mixed / Highway) · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1061,7 +1060,7 @@ function renderStats() {
     : '—';
   // Efficiency by journey type — derive type from mileage-weighted average speed across the segment
   const journeyEff = {};
-  const typeSegments = { urban: [], extra: [], highway: [], mixed: [] };
+  const typeSegments = { urban: [], mixed: [], highway: [] };
   const fulls = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
   for (let i = 1; i < fulls.length; i++) {
     const prev = fulls[i-1];
@@ -1090,8 +1089,7 @@ function renderStats() {
     let derived = curr.journey || 'mixed';
     if (avgSpeed != null) {
       if (avgSpeed < 30) derived = 'urban';
-      else if (avgSpeed < 45) derived = 'mixed';
-      else if (avgSpeed <= 55) derived = 'extra';
+      else if (avgSpeed <= 50) derived = 'mixed';
       else derived = 'highway';
     }
     if (typeSegments[derived]) {
@@ -1169,7 +1167,7 @@ function renderStats() {
       <h3>Usage</h3>
       <div>Distance since last full: ${distSinceLast}</div>
       <div style="margin-top:0.4rem;">Efficiency by journey type:</div>
-      <div class="small">Urban ${journeyEff.urban || '—'} · Extra-urban ${journeyEff.extra || '—'} · Highway ${journeyEff.highway || '—'} · Mixed ${journeyEff.mixed || '—'}</div>
+      <div class="small">Urban ${journeyEff.urban || '—'} · Mixed ${journeyEff.mixed || '—'} · Highway ${journeyEff.highway || '—'}</div>
     </div>
     ${tempNote ? '<div class="small" style="margin-top:0.5rem;">' + tempNote + '</div>' : ''}
     <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
@@ -1289,7 +1287,7 @@ document.getElementById('logSpeed').addEventListener('input', () => {
   if (!speed || isNaN(speed)) return;
   // Simple majority suggestion (assumes mph; adjust thresholds if needed)
   if (speed < 30) sel.value = 'urban';
-  else if (speed <= 50) sel.value = 'extra';
+  else if (speed <= 50) sel.value = 'mixed';
   else sel.value = 'highway';
 });
 document.getElementById('logEnergyType')?.addEventListener('change', updateLogLabels);
