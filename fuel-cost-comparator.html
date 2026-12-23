@@ -53,14 +53,16 @@
     background: transparent;
     border: none;
     color: var(--muted);
-    padding: 0.65rem 0.25rem;
-    font-size: 0.75rem;
+    padding: 0.5rem 0.15rem;
+    font-size: 0.7rem;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.15rem;
+    gap: 0.1rem;
+    min-height: 48px;
   }
+  .tab .icon { font-size: 1.15rem; line-height: 1; }
   .tab.active { color: var(--accent); font-weight: 600; }
   main { flex: 1; display: flex; overflow: hidden; padding-bottom: 60px; }
   #searchView, #logView, #historyView, #optionsView, #statsView { flex: 1; display: none; overflow: auto; }
@@ -87,12 +89,24 @@
     background: var(--accent);
     color: #0f172a;
     border: none;
-    padding: 0.6rem 1.2rem;
+    padding: 0.75rem 1.2rem;
     border-radius: 8px;
     font-weight: 600;
     cursor: pointer;
     margin-top: 0.5rem;
+    min-height: 48px;
   }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .stat-card h3 { margin: 0 0 0.35rem 0; font-size: 0.95rem; color: var(--muted); font-weight: 500; }
+  .stat-card .value { font-size: 1.35rem; font-weight: 700; color: var(--green); }
+  .empty-state { text-align: center; padding: 2rem 1rem; color: var(--muted); }
+  .empty-state button { margin-top: 0.75rem; }
   .results { padding: 0.75rem; position: relative; z-index: 10; background: var(--bg); min-height: 50vh; }
   .station {
     background: var(--card);
@@ -311,15 +325,16 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.1 · UI polish (touch, icons, cards, empty states) · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
 <nav class="tabs">
-  <button class="tab active" data-view="statsView">Stats</button>
-  <button class="tab" data-view="searchView">Search</button>
-  <button class="tab" data-view="logView">Log</button>
-  <button class="tab" data-view="historyView">History</button>
-  <button class="tab" data-view="optionsView">Options</button>
+  <button class="tab active" data-view="statsView"><span class="icon">📊</span>Stats</button>
+  <button class="tab" data-view="searchView"><span class="icon">🔍</span>Search</button>
+  <button class="tab" data-view="logView"><span class="icon">➕</span>Log</button>
+  <button class="tab" data-view="historyView"><span class="icon">📋</span>History</button>
+  <button class="tab" data-view="optionsView"><span class="icon">⚙️</span>Options</button>
 </nav>
 <footer class="version-footer">v3.0 · sample diesel data · 23 Dec 2026</footer>
 
@@ -344,9 +359,14 @@
 // automatically convert using a fetched exchange rate for the transaction date
 // if foreign transactions are included.
 //
-// RANGE BIAS NOTE:
-// Review weighted recency + conditions (temperature / journey type similarity)
-// as a future improvement over simple recency weighting for range estimates.
+// UI POLISH NOTES (for later review):
+// - Refine typography and spacing (larger headings, consistent vertical rhythm)
+// - Stronger primary vs secondary button styling
+// - Inline form validation on Log (highlight missing fields on blur)
+// - Subtle elevation / cards for station results and history entries
+// - Light mode option (or follow system preference)
+// - Bottom sheets for filters or quick actions
+// - Haptic feedback on key actions when moving to native
 
 const FUEL_API = 'https://fuelcosts.co.uk/api/stations';
 const VEH_API = 'https://fuelcosts.co.uk/api/vehicles';
@@ -906,7 +926,7 @@ function renderStats() {
   const logs = getLogs().sort((a,b) => new Date(a.date) - new Date(b.date));
   const el = document.getElementById('statsContent');
   if (!logs.length) {
-    el.innerHTML = 'No logs yet. Add some fill-ups or charges to see statistics.';
+    el.innerHTML = `<div class="empty-state">No logs yet.<br>Add your first fill-up to see statistics.<br><button class="primary" onclick="document.querySelector('.tab[data-view=\\'logView\\']').click()">Add a fill-up</button></div>`;
     return;
   }
   const opts = loadOptions();
@@ -1026,21 +1046,30 @@ function renderStats() {
   }
 
   el.innerHTML = `
-    <div><strong>Total spent:</strong> £${totalSpent.toFixed(2)}</div>
-    <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
-    <div style="margin-top:0.5rem;"><strong>Avg price:</strong> ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
-    <div style="margin-top:0.5rem;"><strong>Recent-weighted efficiency:</strong> ${realEfficiency}</div>
-    <div><strong>Total history efficiency:</strong> ${overallEfficiency}</div>
-    <div class="small">Based on full-to-full segments with odometer.</div>
-    <div style="margin-top:0.5rem;"><strong>Cost per mile:</strong> ${costPerMile}</div>
-    <div style="margin-top:0.5rem;"><strong>Distance since last full:</strong> ${distSinceLast}</div>
-    <div style="margin-top:0.5rem;"><strong>Est. full-tank range:</strong> ${fullTankRange}</div>
-    <div><strong>Est. current range:</strong> ${currentRange}</div>
-    <div style="margin-top:0.5rem;"><strong>Efficiency by journey type:</strong></div>
-    <div class="small">
-      Urban ${journeyEff.urban || '—'} · Extra-urban ${journeyEff.extra || '—'} · Highway ${journeyEff.highway || '—'} · Mixed ${journeyEff.mixed || '—'}
+    <div class="stat-card">
+      <h3>Recent-weighted efficiency</h3>
+      <div class="value">${realEfficiency}</div>
+      <div class="small">Total history: ${overallEfficiency}</div>
     </div>
-    ${tempNote ? '<div style="margin-top:0.5rem;" class="small">' + tempNote + '</div>' : ''}
+    <div class="stat-card">
+      <h3>Estimated ranges</h3>
+      <div>Full tank: <strong>${fullTankRange}</strong></div>
+      <div>Current: <strong>${currentRange}</strong></div>
+    </div>
+    <div class="stat-card">
+      <h3>Cost</h3>
+      <div>Total spent: <strong>£${totalSpent.toFixed(2)}</strong></div>
+      <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
+      <div style="margin-top:0.4rem;">Avg price: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
+      <div>Cost per mile: <strong>${costPerMile}</strong></div>
+    </div>
+    <div class="stat-card">
+      <h3>Usage</h3>
+      <div>Distance since last full: ${distSinceLast}</div>
+      <div style="margin-top:0.4rem;">Efficiency by journey type:</div>
+      <div class="small">Urban ${journeyEff.urban || '—'} · Extra-urban ${journeyEff.extra || '—'} · Highway ${journeyEff.highway || '—'} · Mixed ${journeyEff.mixed || '—'}</div>
+    </div>
+    ${tempNote ? '<div class="small" style="margin-top:0.5rem;">' + tempNote + '</div>' : ''}
     <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
   `;
 }
@@ -1050,7 +1079,7 @@ function renderHistory() {
   const summary = document.getElementById('historySummary');
   const list = document.getElementById('historyList');
   if (!logs.length) {
-    summary.innerHTML = 'No logs yet.';
+    summary.innerHTML = `<div class="empty-state">No logs yet.<br>Add your first fill-up to start building history.<br><button class="primary" onclick="document.querySelector('.tab[data-view=\\'logView\\']').click()">Add a fill-up</button></div>`;
     list.innerHTML = '';
     return;
   }
