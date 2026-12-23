@@ -344,7 +344,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.4 · station autocomplete from history · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.5 · fix station autocomplete · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -854,7 +854,11 @@ function updateStationSuggestions() {
   const list = document.getElementById('stationSuggestions');
   list.innerHTML = '';
   logs.forEach(l => {
-    if (l.loc && !l.loc.includes(',') && !seen.has(l.loc)) {
+    if (!l.loc) return;
+    // Skip pure lat,lon pairs (two numbers separated by comma)
+    const parts = l.loc.split(',').map(s => s.trim());
+    const isLatLon = parts.length === 2 && !isNaN(parseFloat(parts[0])) && !isNaN(parseFloat(parts[1]));
+    if (!isLatLon && !seen.has(l.loc)) {
       seen.add(l.loc);
       const opt = document.createElement('option');
       opt.value = l.loc;
