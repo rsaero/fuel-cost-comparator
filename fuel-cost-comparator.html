@@ -137,7 +137,9 @@
   .total { font-size: 1.3rem; font-weight: 700; color: var(--green); text-align: right; }
   .breakdown { font-size: 0.75rem; color: var(--muted); text-align: right; }
   .badge { background: #1e3a5f; color: var(--accent); padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.7rem; margin-left: 0.4rem; }
-  .options-content { padding: 1.25rem; max-width: 700px; margin: 0 auto; width: 100%; }
+  h2 { font-size: 1.35rem; margin: 0 0 0.75rem 0; }
+  .section-heading { font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 1.25rem 0 0.5rem 0; font-weight: 600; }
+  .results-summary { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; font-size: 0.85rem; }
   .note { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
   .loading { text-align: center; padding: 2rem; color: var(--muted); }
   .vehicle-picker { margin-bottom: 0.5rem; }
@@ -211,13 +213,7 @@
   <div id="logView">
     <div class="log-form">
       <h2>Log Fill-up / Charge</h2>
-      <div id="logTypeRow" style="display:none; margin-bottom:0.75rem;">
-        <label>This log is</label>
-        <select id="logEnergyType">
-          <option value="fuel">Fuel fill-up</option>
-          <option value="charge">Charge session</option>
-        </select>
-      </div>
+      <div class="section-heading">When & where</div>
       <div class="grid">
         <div>
           <label>Date & time</label>
@@ -228,17 +224,23 @@
           <input id="logOdo" type="number" step="0.1" placeholder="e.g. 45230">
         </div>
         <div>
-          <label>Quantity</label>
-          <input id="logQty" type="number" step="0.1" placeholder="litres or kWh">
-        </div>
-        <div>
-          <label>Total price paid (£)</label>
-          <input id="logPrice" type="number" step="0.01" placeholder="e.g. 58.40">
-        </div>
-        <div>
           <label>Location (optional)</label>
           <input id="logLoc" placeholder="lat, lon or station name">
         </div>
+      </div>
+      <div class="section-heading">Amount & cost</div>
+      <div class="grid">
+        <div>
+          <label>Quantity <span class="small">(required)</span></label>
+          <input id="logQty" type="number" step="0.1" placeholder="litres or kWh" required>
+        </div>
+        <div>
+          <label>Total price paid (£) <span class="small">(required)</span></label>
+          <input id="logPrice" type="number" step="0.01" placeholder="e.g. 58.40" required>
+        </div>
+      </div>
+      <div class="section-heading">Journey details</div>
+      <div class="grid">
         <div>
           <label>Average speed (optional)</label>
           <input id="logSpeed" type="number" step="1" placeholder="mph or km/h">
@@ -281,6 +283,7 @@
   <div id="optionsView">
     <div class="options-content">
       <h2>Defaults & Preferences</h2>
+      <div class="section-heading">Vehicle</div>
       <div class="vehicle-picker">
         <label>Vehicle (sets default efficiency — saved with these options)</label>
         <div class="grid">
@@ -296,6 +299,7 @@
         </div>
         <div class="small" id="vehNote">Approximate figures for demo. Prefer official UK WLTP numbers in future versions.</div>
       </div>
+      <div class="section-heading">Units & defaults</div>
       <div class="grid">
         <div>
           <label>Efficiency unit</label>
@@ -332,12 +336,13 @@
           <input id="optTank" type="number" step="1" value="50" placeholder="e.g. 50">
         </div>
       </div>
+      <div class="section-heading">Data</div>
       <button class="primary" id="saveOpts">Save defaults</button>
       <button class="primary" id="loadSample" style="background:#475569; margin-left:0.5rem;">Load sample diesel data</button>
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.2 · card layouts + modern icons · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.3 · sectioned forms + results summary · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -797,7 +802,7 @@ async function calculate() {
     return;
   }
   const unitLabel = vehicleType === 'ev' ? 'kWh' : 'litre';
-  let html = '';
+  let html = `<div class="results-summary">${results.length} station${results.length === 1 ? '' : 's'} within your time limit</div>`;
   if (usingSample) {
     html += '<div class="loading" style="margin-bottom:0.5rem;">Live prices unavailable — showing sample data only.</div>';
   } else if (cacheAgeHours != null) {
