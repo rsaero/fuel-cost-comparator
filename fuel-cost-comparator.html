@@ -225,7 +225,9 @@
         </div>
         <div>
           <label>Location (optional)</label>
-          <input id="logLoc" placeholder="lat, lon or station name">
+          <input id="logLoc" list="stationSuggestions" placeholder="lat, lon or station name">
+          <datalist id="stationSuggestions"></datalist>
+          <div class="small" id="stationSuggestNote" style="margin-top:0.25rem;"></div>
         </div>
       </div>
       <div class="section-heading">Amount & cost</div>
@@ -342,7 +344,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.3 · sectioned forms + results summary · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v3.4 · station autocomplete from history · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -846,6 +848,27 @@ document.querySelectorAll('.tab').forEach(btn => {
   });
 });
 
+function updateStationSuggestions() {
+  const logs = getLogs();
+  const seen = new Set();
+  const list = document.getElementById('stationSuggestions');
+  list.innerHTML = '';
+  logs.forEach(l => {
+    if (l.loc && !l.loc.includes(',') && !seen.has(l.loc)) {
+      seen.add(l.loc);
+      const opt = document.createElement('option');
+      opt.value = l.loc;
+      list.appendChild(opt);
+    }
+  });
+  const note = document.getElementById('stationSuggestNote');
+  if (seen.size) {
+    note.textContent = seen.size + ' previous station' + (seen.size === 1 ? '' : 's') + ' available — start typing to see them.';
+  } else {
+    note.textContent = 'No previous stations yet. Enter a name or lat, lon.';
+  }
+}
+
 function prepareLogForm() {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -856,6 +879,7 @@ function prepareLogForm() {
   document.getElementById('socRow').style.display = (isEv || isHybrid) ? 'block' : 'none';
   document.getElementById('logTypeRow').style.display = isHybrid ? 'block' : 'none';
   updateLogLabels();
+  updateStationSuggestions();
 }
 
 function updateLogLabels() {
