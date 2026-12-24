@@ -380,7 +380,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.4 · fix chart height · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.5 · price age + stale weighting · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -711,7 +711,9 @@ async function fetchStations(lat, lon, radiusMiles, fuelCode) {
       brand: s.brand || s.operator || s.brand_name || '',
       lat: s.lat || s.latitude || s.location?.latitude,
       lon: s.lon || s.longitude || s.location?.longitude,
-      price: (s.price || (s.prices && s.prices.find(p => p.fuel_type === fuelCode)?.price) || 0) / 100
+      price: (s.price || (s.prices && s.prices.find(p => p.fuel_type === fuelCode)?.price) || 0) / 100,
+      priceUpdated: s.updated_at || s.last_updated || s.price_updated || null,
+      cachedAt: Date.now()
     })).filter(s => s.lat && s.lon && s.price > 0);
     if (list.length) saveStationCache(lat, lon, fuelCode, list);
     return list;
@@ -828,7 +830,21 @@ async function calculate() {
     });
   }
 
-  results.sort((a, b) => a.totalCost - b.totalCost);
+  // Age helper
+  function stationAgeHours(r) {
+    const ts = r.priceUpdated ? new Date(r.priceUpdated).getTime() : (r.cachedAt || null);
+    if (!ts || isNaN(ts)) return cacheAgeHours;
+    return (Date.now() - ts) / 3600000;
+  }
+
+  // Soft penalty for stale prices (prefer fresher when costs are close)
+  results.forEach(r => {
+    const age = stationAgeHours(r);
+    r.ageHours = age;
+    r.stalePenalty = (age != null && age > 12) ? (age - 12) * 0.15 : 0;
+    r.sortCost = r.totalCost + r.stalePenalty;
+  });
+  results.sort((a, b) => a.sortCost - b.sortCost);
 
   showOnMap(lat, lon, results);
 
@@ -846,20 +862,31 @@ async function calculate() {
     html += '<div class="loading" style="margin-bottom:0.5rem;">Live prices unavailable — showing sample data only.</div>';
   } else if (cacheAgeHours != null) {
     const hours = cacheAgeHours < 1 ? Math.round(cacheAgeHours * 60) + ' min' : Math.round(cacheAgeHours) + ' hours';
-    html += `<div class="loading" style="margin-bottom:0.5rem;">Prices last updated ${hours} ago (cached).</div>`;
+    let warn = '';
+    if (cacheAgeHours > 24) warn = ' · <strong>Cache is over 24 hours old</strong>';
+    else if (cacheAgeHours > 12) warn = ' · Cache is over 12 hours old';
+    html += `<div class="loading" style="margin-bottom:0.5rem;">Overall cache last updated ${hours} ago${warn}.</div>`;
   }
-  html += results.map(r => `
+  html += results.map(r => {
+    let ageLabel = '';
+    if (r.ageHours != null) {
+      const h = r.ageHours < 1 ? Math.round(r.ageHours * 60) + ' min' : Math.round(r.ageHours) + 'h';
+      ageLabel = r.ageHours > 24 ? ` · <span style="color:#f87171;">price ${h} old</span>`
+               : r.ageHours > 12 ? ` · <span style="color:#fbbf24;">price ${h} old</span>`
+               : ` · price ${h} old`;
+    }
+    return `
     <div class="station" data-lat="${r.lat}" data-lon="${r.lon}">
       <div>
         <h3>${r.name} <span class="badge">${r.brand}</span></h3>
-        <div class="meta">${r.roadKm} km · ${r.tripMinutes} min ${isReturn ? 'return' : 'one-way'} · £${r.price.toFixed(3)}/${unitLabel}</div>
+        <div class="meta">${r.roadKm} km · ${r.tripMinutes} min ${isReturn ? 'return' : 'one-way'} · £${r.price.toFixed(3)}/${unitLabel}${ageLabel}</div>
       </div>
       <div>
         <div class="total">£${r.totalCost.toFixed(2)}</div>
         <div class="breakdown">Buy £${r.purchaseCost}<br>Travel £${r.travelCost}</div>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
   container.innerHTML = html;
 
   document.querySelectorAll('.station').forEach(el => {
