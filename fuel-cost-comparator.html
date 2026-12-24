@@ -380,7 +380,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.6 · fix price age display · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.7 · use real price_last_updated · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -706,15 +706,19 @@ async function fetchStations(lat, lon, radiusMiles, fuelCode) {
     const res = await withTimeout(fetch(proxyUrl), 6000);
     if (!res.ok) throw new Error('API error');
     const data = await res.json();
-    const list = (data.stations || data.data || []).map(s => ({
-      name: s.name || s.tradingName || 'Station',
-      brand: s.brand || s.operator || s.brand_name || '',
-      lat: s.lat || s.latitude || s.location?.latitude,
-      lon: s.lon || s.longitude || s.location?.longitude,
-      price: (s.price || (s.prices && s.prices.find(p => p.fuel_type === fuelCode)?.price) || 0) / 100,
-      priceUpdated: s.updated_at || s.last_updated || s.price_updated || null,
-      cachedAt: Date.now()
-    })).filter(s => s.lat && s.lon && s.price > 0);
+    const list = (data.stations || data.data || []).map(s => {
+      const priceObj = (s.prices || []).find(p => p.fuel_type === fuelCode) || {};
+      const pricePence = s.price || priceObj.price || 0;
+      return {
+        name: s.name || s.tradingName || s.trading_name || 'Station',
+        brand: s.brand || s.operator || s.brand_name || '',
+        lat: s.lat || s.latitude || s.location?.latitude,
+        lon: s.lon || s.longitude || s.location?.longitude,
+        price: pricePence / 100,
+        priceUpdated: priceObj.price_last_updated || priceObj.price_change_effective_timestamp || s.updated_at || null,
+        cachedAt: Date.now()
+      };
+    }).filter(s => s.lat && s.lon && s.price > 0);
     if (list.length) saveStationCache(lat, lon, fuelCode, list);
     return list;
   } catch (e) {
