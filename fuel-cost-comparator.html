@@ -393,6 +393,7 @@
 </nav>
 <footer class="version-footer">v3.0 · sample diesel data · 23 Dec 2026</footer>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 // PRE-DEPLOYMENT NOTE:
 // Current price fetch uses a public CORS proxy (proxy.cors.dev) which is fine for the prototype only.
@@ -1207,14 +1208,51 @@ function renderStats() {
     <div class="stat-card">
       <h3>Usage</h3>
       <div>Distance since last full: ${distSinceLast}</div>
-      <div style="margin-top:0.4rem;">Efficiency by journey type:</div>
-      <div class="small">Urban ${journeyEff.urban || '—'} · Mixed ${journeyEff.mixed || '—'} · Highway ${journeyEff.highway || '—'}</div>
+      <div style="margin-top:0.6rem;">Efficiency by journey type</div>
+      <canvas id="journeyChart" height="120" style="margin-top:0.4rem;"></canvas>
+      <div style="margin-top:0.8rem;">Efficiency trend (recent fills)</div>
+      <canvas id="trendChart" height="120" style="margin-top:0.4rem;"></canvas>
       <div style="margin-top:0.4rem;">By fuel type:</div>
       <div class="small" id="fuelTypeStatsLine">${fuelTypeLine}</div>
     </div>
     ${tempNote ? '<div class="small" style="margin-top:0.5rem;">' + tempNote + '</div>' : ''}
     <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
   `;
+
+  // Journey type bar chart
+  const jLabels = ['Urban','Mixed','Highway'];
+  const jKeys = ['urban','mixed','highway'];
+  const jData = jKeys.map(k => {
+    const s = journeyEff[k];
+    return s ? parseFloat(s) : 0;
+  });
+  if (window._journeyChart) window._journeyChart.destroy();
+  const jCtx = document.getElementById('journeyChart');
+  if (jCtx && jData.some(v => v > 0)) {
+    window._journeyChart = new Chart(jCtx, {
+      type: 'bar',
+      data: {
+        labels: jLabels,
+        datasets: [{ label: opts.unit === 'mpg' ? 'MPG' : 'l/100km', data: jData, backgroundColor: ['#22d3ee','#a78bfa','#34d399'] }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // Efficiency trend (last up to 10 segments)
+  if (window._trendChart) window._trendChart.destroy();
+  const tCtx = document.getElementById('trendChart');
+  if (tCtx && segments.length) {
+    const recent = segments.slice(-10);
+    window._trendChart = new Chart(tCtx, {
+      type: 'line',
+      data: {
+        labels: recent.map((_,i) => (i+1).toString()),
+        datasets: [{ label: opts.unit === 'mpg' ? 'MPG' : 'l/100km', data: recent.map(s => opts.unit === 'mpg' ? s.mpg : (282.481 / s.mpg)), borderColor: '#22d3ee', tension: 0.3, pointRadius: 3 }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
 }
 
 function renderHistory() {
