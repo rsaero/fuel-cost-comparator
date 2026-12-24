@@ -259,7 +259,26 @@
           <input id="logPrice" type="number" step="0.01" placeholder="e.g. 58.40" required>
         </div>
       </div>
-      <div class="section-heading">Journey details</div>
+      <div class="section-heading">Fuel details</div>
+      <div class="grid">
+        <div>
+          <label>Fuel type</label>
+          <select id="logFuelType">
+            <option value="">—</option>
+            <option value="regular">Regular</option>
+            <option value="premium">Premium</option>
+            <option value="super">Super</option>
+            <option value="diesel">Diesel</option>
+            <option value="premium-diesel">Premium diesel</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <input id="logFuelTypeCustom" placeholder="Custom fuel type" style="display:none; margin-top:0.4rem;">
+        </div>
+        <div>
+          <label>Brand (optional)</label>
+          <input id="logBrand" placeholder="e.g. Shell, BP, Tesco">
+        </div>
+      </div>
       <div class="grid">
         <div>
           <label>Average speed (optional)</label>
@@ -361,7 +380,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.1 · expanded sample with temperatures · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.2 · fuel type + brand tracking · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -936,6 +955,10 @@ async function saveLog() {
     loc: document.getElementById('logLoc').value.trim(),
     speed: parseFloat(document.getElementById('logSpeed').value) || null,
     journey: document.getElementById('logJourney').value || null,
+    fuelType: document.getElementById('logFuelType').value === 'custom'
+      ? document.getElementById('logFuelTypeCustom').value.trim()
+      : (document.getElementById('logFuelType').value || null),
+    brand: document.getElementById('logBrand').value.trim() || null,
     full: document.getElementById('logFull').checked,
     soc: parseFloat(document.getElementById('logSoc').value) || null,
     type: document.getElementById('vehicleType').value,
@@ -1150,6 +1173,19 @@ function renderStats() {
     }
   }
 
+  // Per fuel type summary
+  const byFuel = {};
+  fuelLogs.filter(l => l.fuelType && l.full).forEach(l => {
+    if (!byFuel[l.fuelType]) byFuel[l.fuelType] = { count: 0, price: 0, qty: 0 };
+    byFuel[l.fuelType].count++;
+    byFuel[l.fuelType].price += l.price || 0;
+    byFuel[l.fuelType].qty += l.qty || 0;
+  });
+  const fuelTypeLine = Object.entries(byFuel).map(([type, d]) => {
+    const avg = d.qty > 0 ? (d.price / d.qty).toFixed(3) : '—';
+    return type + ' (' + d.count + ', avg £' + avg + '/L)';
+  }).join(' · ') || '—';
+
   el.innerHTML = `
     <div class="stat-card">
       <h3>Recent-weighted efficiency</h3>
@@ -1173,6 +1209,8 @@ function renderStats() {
       <div>Distance since last full: ${distSinceLast}</div>
       <div style="margin-top:0.4rem;">Efficiency by journey type:</div>
       <div class="small">Urban ${journeyEff.urban || '—'} · Mixed ${journeyEff.mixed || '—'} · Highway ${journeyEff.highway || '—'}</div>
+      <div style="margin-top:0.4rem;">By fuel type:</div>
+      <div class="small" id="fuelTypeStatsLine">${fuelTypeLine}</div>
     </div>
     ${tempNote ? '<div class="small" style="margin-top:0.5rem;">' + tempNote + '</div>' : ''}
     <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
@@ -1295,7 +1333,10 @@ document.getElementById('logSpeed').addEventListener('input', () => {
   else if (speed <= 50) sel.value = 'mixed';
   else sel.value = 'highway';
 });
-document.getElementById('logEnergyType')?.addEventListener('change', updateLogLabels);
+document.getElementById('logFuelType').addEventListener('change', () => {
+  document.getElementById('logFuelTypeCustom').style.display =
+    document.getElementById('logFuelType').value === 'custom' ? 'block' : 'none';
+});
 document.getElementById('saveLog').addEventListener('click', saveLog);
 document.getElementById('vehicleType').addEventListener('change', () => {
   updateUnits();
