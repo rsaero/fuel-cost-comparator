@@ -380,7 +380,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.7 · use real price_last_updated · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.8 · age thresholds 48h/96h, no weighting · 23 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -873,8 +873,8 @@ async function calculate() {
   } else if (cacheAgeHours != null) {
     const hours = cacheAgeHours < 1 ? Math.round(cacheAgeHours * 60) + ' min' : Math.round(cacheAgeHours) + ' hours';
     let warn = '';
-    if (cacheAgeHours > 24) warn = ' · <strong>Cache is over 24 hours old</strong>';
-    else if (cacheAgeHours > 12) warn = ' · Cache is over 12 hours old';
+    if (cacheAgeHours > 96) warn = ' · <strong>Cache is over 4 days old</strong>';
+    else if (cacheAgeHours > 48) warn = ' · Cache is over 2 days old';
     html += `<div class="loading" style="margin-bottom:0.5rem;">Using cached prices · overall cache ${hours} old${warn}.</div>`;
   } else {
     html += '<div class="loading" style="margin-bottom:0.5rem;">Live prices just fetched.</div>';
@@ -882,9 +882,10 @@ async function calculate() {
   html += results.map(r => {
     let ageLabel = '';
     if (r.ageHours != null && r.ageHours >= 0.05) {
-      const h = r.ageHours < 1 ? Math.round(r.ageHours * 60) + ' min' : Math.round(r.ageHours) + 'h';
-      ageLabel = r.ageHours > 24 ? ` · <span style="color:#f87171;">price ${h} old</span>`
-               : r.ageHours > 12 ? ` · <span style="color:#fbbf24;">price ${h} old</span>`
+      const h = r.ageHours < 24 ? Math.round(r.ageHours) + 'h'
+              : Math.round(r.ageHours / 24) + 'd';
+      ageLabel = r.ageHours > 96 ? ` · <span style="color:#f87171;">price ${h} old</span>`
+               : r.ageHours > 48 ? ` · <span style="color:#fbbf24;">price ${h} old</span>`
                : ` · price ${h} old`;
     } else if (cacheAgeHours == null && !r.priceUpdated) {
       ageLabel = ' · just fetched';
