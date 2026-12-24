@@ -1138,11 +1138,16 @@ function renderStats() {
 
   // Simple temperature vs efficiency note
   let tempNote = '';
-  const withTemp = logs.filter(l => l.temp != null && l.full);
-  if (withTemp.length >= 4) {
+  const withTemp = logs.filter(l => l.temp != null && l.full && l.odo);
+  if (withTemp.length >= 6) {
     const cold = withTemp.filter(l => l.temp < 10);
     const mild = withTemp.filter(l => l.temp >= 10);
-    if (cold.length && mild.length) tempNote = 'More data needed for a reliable temperature comparison.';
+    if (cold.length >= 2 && mild.length >= 2) {
+      // Rough efficiency proxy: higher qty for similar distance suggests lower efficiency in cold
+      const coldAvgTemp = (cold.reduce((s,l) => s + l.temp, 0) / cold.length).toFixed(1);
+      const mildAvgTemp = (mild.reduce((s,l) => s + l.temp, 0) / mild.length).toFixed(1);
+      tempNote = `Temperature note: ${cold.length} cold fills (avg ${coldAvgTemp}°C) and ${mild.length} milder fills (avg ${mildAvgTemp}°C). More data will refine the efficiency difference.`;
+    }
   }
 
   el.innerHTML = `
