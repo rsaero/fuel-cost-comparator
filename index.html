@@ -1475,15 +1475,15 @@ function renderStats() {
   // Fuel type efficiency chart
   if (window._fuelChart) window._fuelChart.destroy();
   const fCtx = document.getElementById('fuelChart');
-  if (fCtx && Object.keys(fuelEffAvgs).length) {
-    const types = Object.keys(fuelEffAvgs).sort();
+  if (fCtx && Object.keys(adjustedAvgs).length) {
+    const types = Object.keys(adjustedAvgs).sort();
     window._fuelChart = new Chart(fCtx, {
       type: 'bar',
       data: {
         labels: types,
-        datasets: [{ label: 'MPG', data: types.map(t => fuelEffAvgs[t]), backgroundColor: '#a78bfa' }]
+        datasets: [{ label: 'Adjusted MPG', data: types.map(t => adjustedAvgs[t]), backgroundColor: '#a78bfa' }]
       },
-      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true }, y: { ticks: { autoSkip: false } } }, responsive: true, maintainAspectRatio: false }
     });
   }
 }
