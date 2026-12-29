@@ -167,7 +167,9 @@
   .suggest-item:last-child { border-bottom: none; }
   .suggest-item:hover, .suggest-item:active { background: #1e3a5f; }
   [data-theme="light"] .suggest-item:hover, [data-theme="light"] .suggest-item:active { background: #e0f2fe; }
-  .results { padding: 0.85rem; position: relative; z-index: 10; background: var(--bg); min-height: 50vh; }
+  .sub-tabs { display: flex; gap: 0.5rem; padding: 0.6rem 0.75rem; background: var(--card); border-bottom: 1px solid var(--border); }
+  .sub-tab { flex: 1; padding: 0.5rem; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
+  .sub-tab.active { background: var(--accent); color: #fff; }
   .station {
     background: var(--card);
     border: 1px solid var(--border);
@@ -228,44 +230,73 @@
   </div>
 
   <div id="searchView">
+    <div class="sub-tabs">
+      <button class="sub-tab active" data-sub="nearby">Nearby</button>
+      <button class="sub-tab" data-sub="journey">Journey</button>
+    </div>
     <div id="map"></div>
-    <div class="controls">
-      <div class="grid">
-        <div>
-          <label>Location (lat, lon)</label>
-          <input id="location" value="51.5074, -0.1278">
-          <button type="button" class="primary" id="geoBtn" style="margin-top:0.4rem; padding:0.4rem 0.8rem; font-size:0.85rem;">Use my location</button>
+    <div id="nearbyPanel">
+      <div class="controls">
+        <div class="grid">
+          <div>
+            <label>Location (lat, lon or postcode)</label>
+            <input id="location" value="51.5074, -0.1278" placeholder="lat, lon or postcode">
+            <button type="button" class="primary" id="geoBtn" style="margin-top:0.4rem; padding:0.4rem 0.8rem; font-size:0.85rem;">Use my location</button>
+          </div>
+          <div>
+            <label>Vehicle type</label>
+            <select id="vehicleType">
+              <option value="petrol">Petrol (E10)</option>
+              <option value="diesel">Diesel</option>
+              <option value="hybrid">Hybrid / PHEV</option>
+              <option value="ev">Electric (sample)</option>
+            </select>
+          </div>
+          <div>
+            <label>Efficiency <span id="effUnit">l/100km</span></label>
+            <input id="efficiency" type="number" step="0.1" value="40">
+          </div>
+          <div>
+            <label>Quantity <span id="qtyUnit">litres</span></label>
+            <input id="quantity" type="number" step="1" value="40">
+          </div>
+          <div>
+            <label>Max return time (min)</label>
+            <input id="maxTime" type="number" step="1" value="20">
+          </div>
+          <div>
+            <label>Journey</label>
+            <select id="journeyType">
+              <option value="return">Return</option>
+              <option value="oneway">One-way</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label>Vehicle type</label>
-          <select id="vehicleType">
-            <option value="petrol">Petrol (E10)</option>
-            <option value="diesel">Diesel</option>
-            <option value="hybrid">Hybrid / PHEV</option>
-            <option value="ev">Electric (sample)</option>
-          </select>
-        </div>
-        <div>
-          <label>Efficiency <span id="effUnit">l/100km</span></label>
-          <input id="efficiency" type="number" step="0.1" value="40">
-        </div>
-        <div>
-          <label>Quantity <span id="qtyUnit">litres</span></label>
-          <input id="quantity" type="number" step="1" value="40">
-        </div>
-        <div>
-          <label>Max return time (min)</label>
-          <input id="maxTime" type="number" step="1" value="20">
-        </div>
-        <div>
-          <label>Journey</label>
-          <select id="journeyType">
-            <option value="return">Return</option>
-            <option value="oneway">One-way</option>
-          </select>
-        </div>
+        <button class="primary" id="calcBtn">Calculate</button>
       </div>
-      <button class="primary" id="calcBtn">Calculate</button>
+    </div>
+    <div id="journeyPanel" style="display:none;">
+      <div class="controls">
+        <div class="grid">
+          <div>
+            <label>Start (lat, lon or postcode)</label>
+            <input id="journeyStart" placeholder="lat, lon or postcode">
+          </div>
+          <div>
+            <label>Destination (lat, lon or postcode)</label>
+            <input id="journeyEnd" placeholder="lat, lon or postcode">
+          </div>
+          <div>
+            <label>Current fuel (litres)</label>
+            <input id="journeyFuel" type="number" step="1" value="20">
+          </div>
+          <div>
+            <label>Tank capacity (litres)</label>
+            <input id="journeyTank" type="number" step="1" value="50">
+          </div>
+        </div>
+        <button class="primary" id="planBtn">Plan journey</button>
+      </div>
     </div>
     <div id="results" class="results"></div>
   </div>
@@ -843,8 +874,9 @@ function showOnMap(lat, lon, results) {
 
 async function calculate() {
   const locStr = document.getElementById('location').value.trim();
-  const [lat, lon] = locStr.split(',').map(s => parseFloat(s.trim()));
-  if (isNaN(lat) || isNaN(lon)) { alert('Enter location as lat, lon'); return; }
+  const geo = await geocodeInput(locStr);
+  if (!geo) { alert('Enter location as lat, lon or a UK postcode'); return; }
+  const lat = geo.lat, lon = geo.lon;
 
   const vehicleType = document.getElementById('vehicleType').value;
   const opts = loadOptions();
@@ -1815,6 +1847,39 @@ document.getElementById('vehicleType').addEventListener('change', () => {
   if (document.getElementById('logView').classList.contains('active')) prepareLogForm();
 });
 
+// --- Postcode geocoding (postcodes.io) ---
+async function geocodeInput(input) {
+  const trimmed = input.trim();
+  // Already lat,lon?
+  const parts = trimmed.split(/[,\s]+/).map(parseFloat);
+  if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && Math.abs(parts[0]) <= 90) {
+    return { lat: parts[0], lon: parts[1] };
+  }
+  // Try UK postcode
+  const clean = trimmed.replace(/\s+/g, '').toUpperCase();
+  if (/^[A-Z]{1,2}\d/.test(clean)) {
+    try {
+      const res = await fetch('https://api.postcodes.io/postcodes/' + encodeURIComponent(clean));
+      if (res.ok) {
+        const data = await res.json();
+        if (data.result) return { lat: data.result.latitude, lon: data.result.longitude };
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+// Sub-tab switching
+document.querySelectorAll('.sub-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const sub = btn.dataset.sub;
+    document.getElementById('nearbyPanel').style.display = sub === 'nearby' ? 'block' : 'none';
+    document.getElementById('journeyPanel').style.display = sub === 'journey' ? 'block' : 'none';
+  });
+});
+
 document.getElementById('geoBtn').addEventListener('click', () => {
   const btn = document.getElementById('geoBtn');
   if (!navigator.geolocation) {
@@ -1850,6 +1915,57 @@ document.getElementById('vehicleType').addEventListener('change', () => {
   updateUnits();
   saveOptions();
 });
+document.getElementById('planBtn').addEventListener('click', planJourney);
+
+async function planJourney() {
+  const startGeo = await geocodeInput(document.getElementById('journeyStart').value);
+  const endGeo = await geocodeInput(document.getElementById('journeyEnd').value);
+  if (!startGeo || !endGeo) { alert('Enter start and destination as lat, lon or UK postcode'); return; }
+  const fuelNow = parseFloat(document.getElementById('journeyFuel').value) || 0;
+  const tank = parseFloat(document.getElementById('journeyTank').value) || 50;
+  const opts = loadOptions();
+  let efficiency = parseFloat(document.getElementById('efficiency').value);
+  if (opts.unit === 'mpg') efficiency = efficiencyToL100(efficiency, 'mpg');
+  const vehicleType = document.getElementById('vehicleType').value;
+  const fuelCode = vehicleType === 'diesel' ? 'B7_STANDARD' : 'E10';
+
+  document.getElementById('results').innerHTML = '<div class="loading">Planning route…</div>';
+
+  // Get route
+  const route = await routeDistance(startGeo.lat, startGeo.lon, endGeo.lat, endGeo.lon);
+  if (!route.km) { document.getElementById('results').innerHTML = '<div class="loading">Could not route.</div>'; return; }
+
+  // Fetch stations near midpoint
+  const midLat = (startGeo.lat + endGeo.lat) / 2;
+  const midLon = (startGeo.lon + endGeo.lon) / 2;
+  const stations = await fetchStations(midLat, midLon, Math.max(route.km / 2, 20), fuelCode) || [];
+
+  // Score stations by detour cost
+  const rangeKm = (fuelNow / efficiency) * 100;
+  const scored = [];
+  for (const s of stations.slice(0, 15)) {
+    const toStation = await routeDistance(startGeo.lat, startGeo.lon, s.lat, s.lon);
+    const fromStation = await routeDistance(s.lat, s.lon, endGeo.lat, endGeo.lon);
+    const detourKm = (toStation.km + fromStation.km) - route.km;
+    const detourCost = (detourKm / 100) * efficiency * s.price;
+    const canReach = toStation.km <= rangeKm;
+    scored.push({ ...s, detourKm: detourKm.toFixed(1), detourCost: detourCost.toFixed(2), canReach, totalKm: (toStation.km + fromStation.km).toFixed(1) });
+  }
+  scored.sort((a, b) => a.price - b.price);
+
+  const container = document.getElementById('results');
+  if (!scored.length) { container.innerHTML = '<div class="loading">No stations found along route.</div>'; return; }
+  let html = `<div class="results-summary">Route: ${route.km.toFixed(0)} km · ${Math.round(route.minutes)} min · Range: ~${rangeKm.toFixed(0)} km</div>`;
+  html += scored.map(s => `
+    <div class="station ${s.canReach ? '' : 'muted'}">
+      <strong>${s.name}</strong> · £${s.price.toFixed(3)}/L
+      <div class="small">Detour: ${s.detourKm} km · Detour cost: £${s.detourCost} · ${s.canReach ? 'Reachable' : 'Out of range'}</div>
+    </div>
+  `).join('');
+  container.innerHTML = html;
+  showOnMap(startGeo.lat, startGeo.lon, scored.filter(s => s.canReach));
+}
+
 document.getElementById('calcBtn').addEventListener('click', calculate);
 function exportData() {
   const data = {
