@@ -1,11 +1,11 @@
 {
-  "name": "Net Cost Comparator",
-  "short_name": "FuelCost",
-  "description": "Compare fuel and EV charging costs with travel and track your fills on-device.",
+  "name": "Driveclever",
+  "short_name": "Driveclever",
+  "description": "Smarter fuel, charging, and vehicle costs — know what it really costs to drive.",
   "start_url": "./fuel-cost-comparator.html",
   "display": "standalone",
   "background_color": "#0f172a",
-  "theme_color": "#38bdf8",
+  "theme_color": "#0D7377",
   "orientation": "portrait",
   "icons": [
     {
