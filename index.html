@@ -992,7 +992,7 @@ async function calculate() {
   }
 
   results.forEach(r => { r.ageHours = stationAgeHours(r); });
-  results.sort((a, b) => a.price - b.price);
+  results.sort((a, b) => a.totalCost - b.totalCost);
 
   showOnMap(lat, lon, results);
 
