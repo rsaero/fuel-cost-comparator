@@ -1397,7 +1397,7 @@ function renderStats() {
   if (window._tempChart) window._tempChart.destroy();
   const tempCtx = document.getElementById('tempChart');
   if (tempCtx && bandCount >= 1) {
-    const keys = ['cold','cool','mild','warm'].filter(k => bandAvgs[k]);
+    const keys = ['cold','cool','mild','warm','hot'].filter(k => bandAvgs[k]);
     window._tempChart = new Chart(tempCtx, {
       type: 'bar',
       data: {
