@@ -1453,13 +1453,8 @@ function renderStats() {
     ? 'Journey-adjusted: ' + Object.entries(adjustedAvgs).map(([k,v]) => k + ' ' + v.toFixed(1)).join(' · ')
     : '';
 
-  // Performance residual (actual vs expected for journey type)
+  // Performance residual (leave-one-out: actual vs expected from other segments of same journey type)
   let residual = null;
-  const jtAvgs = {};
-  for (const [jt, fuels] of Object.entries(controlled)) {
-    const all = Object.values(fuels).flat();
-    if (all.length) jtAvgs[jt] = all.reduce((a,b)=>a+b,0) / all.length;
-  }
   const residuals = [];
   for (let i = 1; i < fulls.length; i++) {
     const prev = fulls[i-1];
@@ -1471,8 +1466,21 @@ function renderStats() {
     if (totalFuel <= 0) continue;
     const actual = dist / (totalFuel / 4.546);
     const jt = curr.journey || 'mixed';
-    const expected = jtAvgs[jt];
-    if (expected) residuals.push(actual - expected);
+    // Leave-one-out: average of other segments of same journey type
+    const others = [];
+    for (let j = 1; j < fulls.length; j++) {
+      if (j === i) continue;
+      const p = fulls[j-1], c = fulls[j];
+      const d = c.odo - p.odo;
+      if (d <= 0) continue;
+      const f = fuelLogs.filter(l => l.odo && l.odo > p.odo && l.odo <= c.odo).reduce((s,l)=>s+(l.qty||0),0);
+      if (f <= 0) continue;
+      if ((c.journey || 'mixed') === jt) others.push(d / (f / 4.546));
+    }
+    if (others.length) {
+      const expected = others.reduce((a,b)=>a+b,0) / others.length;
+      residuals.push(actual - expected);
+    }
   }
   if (residuals.length) residual = residuals.reduce((a,b)=>a+b,0) / residuals.length;
   const residualText = residual != null ? (residual >= 0 ? '+' : '') + residual.toFixed(1) + ' MPG' : '—';
