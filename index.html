@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#38bdf8">
+<title>Fuel & Charge Cost Comparator</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #38bdf8;
+    --green: #4ade80;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  h1 { font-size: 1.15rem; margin: 0; }
+  .tabs {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tab {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 0.5rem 0.15rem;
+    font-size: 0.7rem;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    min-height: 48px;
+  }
+  .tab .icon { font-size: 1.15rem; line-height: 1; }
+  .tab.active { color: var(--accent); font-weight: 600; }
+  main { flex: 1; display: flex; overflow: hidden; padding-bottom: 60px; }
+  #searchView, #logView, #historyView, #optionsView, #statsView { flex: 1; display: none; overflow: auto; }
+  #searchView.active, #logView.active, #historyView.active, #optionsView.active, #statsView.active { display: block; }
+  #map { height: 32vh; min-height: 180px; position: sticky; top: 0; z-index: 20; }
+  .controls {
+    padding: 1rem;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+  .grid { display: flex; flex-direction: column; gap: 0.75rem; }
+  .version-footer { display: none; }
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
+  input, select {
+    width: 100%;
+    padding: 0.45rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  button.primary {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    padding: 0.75rem 1.2rem;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 0.5rem;
+    min-height: 48px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .stat-card h3 { margin: 0 0 0.35rem 0; font-size: 0.95rem; color: var(--muted); font-weight: 500; }
+  .stat-card .value { font-size: 1.35rem; font-weight: 700; color: var(--green); }
+  .suggest-list {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-top: 0.25rem;
+    max-height: 180px;
+    overflow-y: auto;
+    position: relative;
+    z-index: 30;
+  }
+  .suggest-item {
+    padding: 0.6rem 0.8rem;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+  .suggest-item:last-child { border-bottom: none; }
+  .suggest-item:hover, .suggest-item:active { background: #1e3a5f; }
+  .results { padding: 0.75rem; position: relative; z-index: 10; background: var(--bg); min-height: 50vh; }
+  .station {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .station:hover { border-color: var(--accent); }
+  .log-entry {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    margin-bottom: 0.7rem;
+    cursor: pointer;
+  }
+  .log-entry:hover { border-color: var(--accent); }
+  .log-entry strong { font-size: 0.95rem; }
+  .log-entry .meta { margin-top: 0.3rem; line-height: 1.4; }
+  .station h3 { margin: 0 0 0.2rem 0; font-size: 1rem; }
+  .meta { color: var(--muted); font-size: 0.8rem; }
+  .total { font-size: 1.3rem; font-weight: 700; color: var(--green); text-align: right; }
+  .breakdown { font-size: 0.75rem; color: var(--muted); text-align: right; }
+  .badge { background: #1e3a5f; color: var(--accent); padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.7rem; margin-left: 0.4rem; }
+  h2 { font-size: 1.35rem; margin: 0 0 0.75rem 0; }
+  .section-heading { font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 1.25rem 0 0.5rem 0; font-weight: 600; }
+  .results-summary { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; font-size: 0.85rem; }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
+  .loading { text-align: center; padding: 2rem; color: var(--muted); }
+  .vehicle-picker { margin-bottom: 0.5rem; }
+  .version-footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--muted);
+    padding: 0.4rem;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .small { font-size: 0.75rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Net Cost Comparator</h1>
+</header>
+
+<main>
+  <div id="statsView" class="active">
+    <div class="history-list">
+      <h2>Statistics</h2>
+      <div id="statsContent" class="summary"></div>
+    </div>
+  </div>
+
+  <div id="searchView">
+    <div id="map"></div>
+    <div class="controls">
+      <div class="grid">
+        <div>
+          <label>Location (lat, lon)</label>
+          <input id="location" value="51.5074, -0.1278">
+          <button type="button" class="primary" id="geoBtn" style="margin-top:0.4rem; padding:0.4rem 0.8rem; font-size:0.85rem;">Use my location</button>
+        </div>
+        <div>
+          <label>Vehicle type</label>
+          <select id="vehicleType">
+            <option value="petrol">Petrol (E10)</option>
+            <option value="diesel">Diesel</option>
+            <option value="hybrid">Hybrid / PHEV</option>
+            <option value="ev">Electric (sample)</option>
+          </select>
+        </div>
+        <div>
+          <label>Efficiency <span id="effUnit">l/100km</span></label>
+          <input id="efficiency" type="number" step="0.1" value="40">
+        </div>
+        <div>
+          <label>Quantity <span id="qtyUnit">litres</span></label>
+          <input id="quantity" type="number" step="1" value="40">
+        </div>
+        <div>
+          <label>Max return time (min)</label>
+          <input id="maxTime" type="number" step="1" value="20">
+        </div>
+        <div>
+          <label>Journey</label>
+          <select id="journeyType">
+            <option value="return">Return</option>
+            <option value="oneway">One-way</option>
+          </select>
+        </div>
+      </div>
+      <button class="primary" id="calcBtn">Calculate</button>
+    </div>
+    <div id="results" class="results"></div>
+  </div>
+
+  <div id="logView">
+    <div class="log-form">
+      <h2>Log Fill-up / Charge</h2>
+      <div class="section-heading">When & where</div>
+      <div class="grid">
+        <div>
+          <label>Date & time</label>
+          <input id="logDate" type="datetime-local">
+        </div>
+        <div>
+          <label>Odometer (miles or km)</label>
+          <input id="logOdo" type="number" step="0.1" placeholder="e.g. 45230">
+        </div>
+        <div>
+          <label>Location (optional)</label>
+          <input id="logLoc" placeholder="lat, lon or station name" autocomplete="off">
+          <select id="stationQuickPick" style="margin-top:0.4rem; display:none;">
+            <option value="">— Previous stations —</option>
+          </select>
+          <button type="button" id="findNearest" class="primary" style="margin-top:0.4rem; min-height:40px; font-size:0.85rem;">Find nearest station</button>
+          <div class="small" id="stationSuggestNote" style="margin-top:0.25rem;"></div>
+        </div>
+      </div>
+      <div class="section-heading">Amount & cost</div>
+      <div class="grid">
+        <div>
+          <label>Quantity <span class="small">(required)</span></label>
+          <input id="logQty" type="number" step="0.1" placeholder="litres or kWh" required>
+        </div>
+        <div>
+          <label>Total price paid (£) <span class="small">(required)</span></label>
+          <input id="logPrice" type="number" step="0.01" placeholder="e.g. 58.40" required>
+        </div>
+      </div>
+      <div class="section-heading">Fuel details</div>
+      <div class="grid">
+        <div>
+          <label>Fuel type</label>
+          <select id="logFuelType">
+            <option value="">—</option>
+            <option value="regular">Regular</option>
+            <option value="premium">Premium</option>
+            <option value="super">Super</option>
+            <option value="diesel">Diesel</option>
+            <option value="premium-diesel">Premium diesel</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <input id="logFuelTypeCustom" placeholder="Custom fuel type" style="display:none; margin-top:0.4rem;">
+        </div>
+        <div>
+          <label>Brand (optional)</label>
+          <input id="logBrand" placeholder="e.g. Shell, BP, Tesco">
+        </div>
+      </div>
+      <div class="grid">
+        <div>
+          <label>Average speed (optional)</label>
+          <input id="logSpeed" type="number" step="1" placeholder="mph or km/h">
+        </div>
+        <div>
+          <label>Journey type</label>
+          <select id="logJourney">
+            <option value="">—</option>
+            <option value="urban">Urban</option>
+            <option value="mixed">Mixed</option>
+            <option value="highway">Highway</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin: 0.75rem 0;">
+        <label><input type="checkbox" id="logFull" checked> Filled / charged to full</label>
+      </div>
+      <div style="margin: 0.75rem 0;">
+        <label><input type="checkbox" id="logReset"> Reset baseline (after a gap in logging)</label>
+      </div>
+      <div id="socRow" style="display:none; margin-bottom:0.75rem;">
+        <label>SoC before charge (%)</label>
+        <input id="logSoc" type="number" step="1" min="0" max="100" placeholder="e.g. 22">
+      </div>
+      <button class="primary" id="saveLog">Save log</button>
+      <p class="small">Stored only on this device. Use “Reset baseline” after a gap in logging so later statistics stay accurate. Partial fills roll forward to the next full calculation.</p>
+    </div>
+  </div>
+
+  <div id="historyView">
+    <div class="history-list">
+      <h2>History</h2>
+      <p class="small" style="margin-top:0;">Individual fill-ups and charges (newest first). Statistics are summarised on the Stats tab.</p>
+      <div id="historySummary" class="summary"></div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <div id="optionsView">
+    <div class="options-content">
+      <h2>Defaults & Preferences</h2>
+      <div class="section-heading">Vehicle</div>
+      <div class="vehicle-picker">
+        <label>Vehicle (sets default efficiency — saved with these options)</label>
+        <div class="grid">
+          <div>
+            <select id="vehYear"><option value="">Year</option></select>
+          </div>
+          <div>
+            <select id="vehMake" disabled><option value="">Make</option></select>
+          </div>
+          <div>
+            <select id="vehModel" disabled><option value="">Model</option></select>
+          </div>
+        </div>
+        <div class="small" id="vehNote">Approximate figures for demo. Prefer official UK WLTP numbers in future versions.</div>
+      </div>
+      <div class="section-heading">Units & defaults</div>
+      <div class="grid">
+        <div>
+          <label>Efficiency unit</label>
+          <select id="optUnit">
+            <option value="mpg">MPG (UK)</option>
+            <option value="l100">Litres / 100 km</option>
+          </select>
+        </div>
+        <div>
+          <label>Default efficiency</label>
+          <input id="optEfficiency" type="number" step="0.1" value="40">
+        </div>
+        <div>
+          <label>Default quantity</label>
+          <input id="optQuantity" type="number" step="1" value="40">
+        </div>
+        <div>
+          <label>Default max time (min)</label>
+          <input id="optMaxTime" type="number" value="20">
+        </div>
+        <div>
+          <label>Default journey</label>
+          <select id="optJourney">
+            <option value="return">Return</option>
+            <option value="oneway">One-way</option>
+          </select>
+        </div>
+        <div>
+          <label>Search radius (miles)</label>
+          <input id="optRadius" type="number" value="8">
+        </div>
+        <div>
+          <label>Tank capacity (litres)</label>
+          <input id="optTank" type="number" step="1" value="50" placeholder="e.g. 50">
+        </div>
+      </div>
+      <div class="section-heading">Data</div>
+      <button class="primary" id="saveOpts">Save defaults</button>
+      <button class="primary" id="loadSample" style="background:#475569; margin-left:0.5rem;">Load sample diesel data</button>
+      <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
+      <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
+      Sample data is for testing only and will replace your current logs.</p>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v6.1 · fix stats script error · 29 Dec 2026</footer>
+    </div>
+  </div>
+</main>
+<nav class="tabs">
+  <button class="tab active" data-view="statsView"><span class="icon">▣</span>Stats</button>
+  <button class="tab" data-view="searchView"><span class="icon">⌖</span>Search</button>
+  <button class="tab" data-view="logView"><span class="icon">＋</span>Log</button>
+  <button class="tab" data-view="historyView"><span class="icon">☰</span>History</button>
+  <button class="tab" data-view="optionsView"><span class="icon">⚙</span>Options</button>
+</nav>
+<footer class="version-footer">v3.0 · sample diesel data · 23 Dec 2026</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// PRE-DEPLOYMENT NOTE:
+// Current price fetch uses a public CORS proxy (proxy.cors.dev) which is fine for the prototype only.
+// Before any wider deployment, replace with one of:
+//   1. Official UK Fuel Finder API (authenticated), or
+//   2. A small backend / Cloudflare Worker that proxies the request, or
+//   3. A commercial CORS-friendly feed.
+// EV CHARGE SEARCH NOTE:
+// When developing electric charge search, include time to charge as a
+// criterion (alongside price and travel time). Requires charger power
+// and vehicle charge acceptance data.
+// NEXT VERSION NOTE:
+// Add auto-suggestion of filling station or charging station based on location data (if available).
+// Use the selected fill-up type (or vehicle type if not hybrid) to decide whether to suggest
+// a fuel station or a charging station.
+//
+// MULTI-VEHICLE NOTE:
+// When moving to multiple vehicles, reconfigure the app so vehicle selection and adding
+// new vehicles happen on a dedicated configuration screen, not inside the Options tab.
+//
+// CURRENCY NOTE:
+// Add base currency selection in setup. For transactions in other currencies,
+// automatically convert using a fetched exchange rate for the transaction date
+// if foreign transactions are included.
+//
+// UI POLISH NOTES (for later review):
+// - Refine typography and spacing (larger headings, consistent vertical rhythm)
+// - Stronger primary vs secondary button styling
+// - Inline form validation on Log (highlight missing fields on blur)
+// - Subtle elevation / cards for station results and history entries
+// - Light mode option (or follow system preference)
+// - Bottom sheets for filters or quick actions
+// - Haptic feedback on key actions when moving to native
+
+const FUEL_API = 'https://fuelcosts.co.uk/api/stations';
+const VEH_API = 'https://fuelcosts.co.uk/api/vehicles';
+
+const sampleEV = [
+  { name: "Gridserve Electric Forecourt", brand: "Gridserve", lat: 51.515, lon: -0.185, price: 0.69 },
+  { name: "InstaVolt Hub", brand: "InstaVolt", lat: 51.492, lon: -0.055, price: 0.75 },
+  { name: "Osprey Charging", brand: "Osprey", lat: 51.528, lon: -0.142, price: 0.65 },
+  { name: "bp pulse", brand: "bp pulse", lat: 51.468, lon: -0.118, price: 0.79 },
+  { name: "Tesla Supercharger", brand: "Tesla", lat: 51.538, lon: -0.058, price: 0.55 }
+];
+
+let map, userMarker, stationMarkers = [];
+
+function loadOptions() {
+  const o = JSON.parse(localStorage.getItem('fuelOpts') || '{}');
+  return {
+    unit: o.unit || 'mpg',
+    efficiency: o.efficiency ?? 40,
+    quantity: o.quantity ?? 40,
+    maxTime: o.maxTime ?? 20,
+    journey: o.journey || 'return',
+    radius: o.radius ?? 8,
+    tank: o.tank ?? 50
+  };
+}
+
+function saveOptions() {
+  const o = {
+    unit: document.getElementById('optUnit').value,
+    efficiency: parseFloat(document.getElementById('optEfficiency').value),
+    quantity: parseFloat(document.getElementById('optQuantity').value),
+    maxTime: parseFloat(document.getElementById('optMaxTime').value),
+    journey: document.getElementById('optJourney').value,
+    radius: parseFloat(document.getElementById('optRadius').value),
+    tank: parseFloat(document.getElementById('optTank').value) || 50,
+    vehicle: {
+      year: document.getElementById('vehYear').value,
+      make: document.getElementById('vehMake').value,
+      model: document.getElementById('vehModel').value,
+      type: document.getElementById('vehicleType').value
+    }
+  };
+  localStorage.setItem('fuelOpts', JSON.stringify(o));
+  applyOptionsToForm();
+  alert('Defaults saved for this vehicle');
+}
+
+function applyOptionsToForm() {
+  const o = loadOptions();
+  document.getElementById('optUnit').value = o.unit;
+  document.getElementById('optEfficiency').value = o.efficiency;
+  document.getElementById('optQuantity').value = o.quantity;
+  document.getElementById('optMaxTime').value = o.maxTime;
+  document.getElementById('optJourney').value = o.journey;
+  document.getElementById('optRadius').value = o.radius;
+  document.getElementById('optTank').value = o.tank;
+
+  document.getElementById('efficiency').value = o.efficiency;
+  document.getElementById('quantity').value = o.quantity;
+  document.getElementById('maxTime').value = o.maxTime;
+  document.getElementById('journeyType').value = o.journey;
+  if (o.vehicle?.type) document.getElementById('vehicleType').value = o.vehicle.type;
+
+  // Restore year / make / model if saved
+  if (o.vehicle?.year) {
+    document.getElementById('vehYear').value = o.vehicle.year;
+    loadMakes();
+    if (o.vehicle.make) {
+      document.getElementById('vehMake').value = o.vehicle.make;
+      loadModels();
+      if (o.vehicle.model) document.getElementById('vehModel').value = o.vehicle.model;
+    }
+  }
+  updateUnits();
+}
+
+function updateUnits() {
+  const type = document.getElementById('vehicleType').value;
+  const unit = loadOptions().unit;
+  const effUnit = document.getElementById('effUnit');
+  const qtyUnit = document.getElementById('qtyUnit');
+  if (type === 'ev') {
+    effUnit.textContent = 'kWh/100km';
+    qtyUnit.textContent = 'kWh';
+  } else {
+    effUnit.textContent = unit === 'mpg' ? 'MPG' : 'l/100km';
+    qtyUnit.textContent = 'litres';
+  }
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function efficiencyToL100(val, unit) {
+  if (unit === 'mpg') return 282.481 / val;
+  return val;
+}
+
+async function fetchVehicle(type, params = {}) {
+  const qs = new URLSearchParams({ type, ...params });
+  const res = await fetch(`${VEH_API}?${qs}`);
+  if (!res.ok) throw new Error('Vehicle API error');
+  return res.json();
+}
+
+// Self-contained vehicle data (avoids CORS issues with the external API in local/demo use)
+const vehicleData = {
+  years: [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016],
+  makes: {
+    2025: ["Toyota", "Volkswagen", "Ford", "BMW", "Mercedes-Benz", "Audi", "Hyundai", "Kia", "Nissan", "Tesla", "Skoda", "Vauxhall", "Peugeot", "Renault", "Volvo", "MG", "BYD", "Polestar"],
+    2024: ["Toyota", "Volkswagen", "Ford", "BMW", "Mercedes-Benz", "Audi", "Hyundai", "Kia", "Nissan", "Tesla", "Skoda", "Vauxhall", "Peugeot", "Renault", "Volvo", "MG", "BYD", "Polestar"],
+    2023: ["Toyota", "Volkswagen", "Ford", "BMW", "Mercedes-Benz", "Audi", "Hyundai", "Kia", "Nissan", "Tesla", "Skoda", "Vauxhall", "Peugeot", "Renault", "Volvo", "MG"],
+    2022: ["Toyota", "Volkswagen", "Ford", "BMW", "Mercedes-Benz", "Audi", "Hyundai", "Kia", "Nissan", "Skoda", "Vauxhall", "Peugeot", "Renault", "Volvo"],
+    default: ["Toyota", "Volkswagen", "Ford", "BMW", "Mercedes-Benz", "Audi", "Hyundai", "Kia", "Nissan", "Skoda", "Vauxhall", "Peugeot", "Renault"]
+  },
+  models: {
+    "Toyota": ["Corolla", "Yaris", "RAV4", "Camry", "Prius", "C-HR", "Aygo", "Hilux", "Land Cruiser", "bZ4X"],
+    "Volkswagen": ["Golf", "Polo", "Tiguan", "ID.3", "ID.4", "Passat", "T-Roc", "T-Cross", "Arteon"],
+    "Ford": ["Fiesta", "Focus", "Puma", "Kuga", "Mustang Mach-E", "Explorer", "Transit Custom"],
+    "BMW": ["1 Series", "2 Series", "3 Series", "4 Series", "5 Series", "X1", "X3", "X5", "i4", "iX", "iX1"],
+    "Mercedes-Benz": ["A-Class", "B-Class", "C-Class", "E-Class", "GLA", "GLC", "GLE", "EQA", "EQB", "EQC", "EQE"],
+    "Audi": ["A1", "A3", "A4", "A6", "Q2", "Q3", "Q5", "Q7", "e-tron", "Q4 e-tron", "Q8 e-tron"],
+    "Hyundai": ["i10", "i20", "i30", "Tucson", "Santa Fe", "Kona", "Ioniq 5", "Ioniq 6", "Bayon"],
+    "Kia": ["Picanto", "Ceed", "Sportage", "Sorento", "Niro", "EV6", "EV9", "Stonic", "XCeed"],
+    "Nissan": ["Micra", "Juke", "Qashqai", "X-Trail", "Leaf", "Ariya", "Navara"],
+    "Tesla": ["Model 3", "Model Y", "Model S", "Model X"],
+    "Skoda": ["Fabia", "Scala", "Octavia", "Superb", "Kamiq", "Karoq", "Kodiaq", "Enyaq"],
+    "Vauxhall": ["Corsa", "Astra", "Mokka", "Crossland", "Grandland", "Combo", "Vivaro"],
+    "Peugeot": ["208", "308", "2008", "3008", "5008", "e-208", "e-2008"],
+    "Renault": ["Clio", "Captur", "Megane", "Austral", "Zoe", "Megane E-Tech"],
+    "Volvo": ["XC40", "XC60", "XC90", "V60", "S60", "EX30", "EX40", "C40"],
+    "MG": ["MG3", "MG4", "MG5", "ZS", "HS", "Marvel R"],
+    "BYD": ["Atto 3", "Dolphin", "Seal", "Seal U"],
+    "Polestar": ["Polestar 2", "Polestar 3", "Polestar 4"]
+  },
+  // rough combined l/100km (or kWh/100km for EVs)
+  efficiency: {
+    "Prius": 4.5, "Niro": 4.8, "Corolla": 5.8, "Yaris": 5.2, "Aygo": 5.0,
+    "Golf": 6.2, "Polo": 5.5, "ID.3": 16, "ID.4": 17, "e-tron": 20,
+    "Model 3": 15, "Model Y": 16, "Ioniq 5": 17, "Ioniq 6": 16, "Leaf": 16,
+    "Mustang Mach-E": 18, "i4": 16, "EQA": 17, "Ariya": 17, "Enyaq": 17,
+    "MG4": 16, "Atto 3": 16, "Dolphin": 15, "Polestar 2": 17,
+    "Fabia": 5.4, "Octavia": 5.9, "Corsa": 5.6, "208": 5.5, "Clio": 5.4,
+    default: 7.0
+  }
+};
+
+function loadYears() {
+  const sel = document.getElementById('vehYear');
+  vehicleData.years.forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    sel.appendChild(opt);
+  });
+}
+
+function loadMakes() {
+  const year = document.getElementById('vehYear').value;
+  const sel = document.getElementById('vehMake');
+  sel.innerHTML = '<option value="">Make</option>';
+  sel.disabled = true;
+  document.getElementById('vehModel').innerHTML = '<option value="">Model</option>';
+  document.getElementById('vehModel').disabled = true;
+  if (!year) return;
+  const makes = vehicleData.makes[year] || vehicleData.makes.default;
+  makes.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = m;
+    sel.appendChild(opt);
+  });
+  sel.disabled = false;
+}
+
+function loadModels() {
+  const make = document.getElementById('vehMake').value;
+  const sel = document.getElementById('vehModel');
+  sel.innerHTML = '<option value="">Model</option>';
+  sel.disabled = true;
+  if (!make) return;
+  const models = vehicleData.models[make] || ["Standard", "Hybrid", "Electric"];
+  models.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = m;
+    sel.appendChild(opt);
+  });
+  sel.disabled = false;
+}
+
+function applyVehicleEfficiency() {
+  const model = document.getElementById('vehModel').value;
+  if (!model) return;
+  const opts = loadOptions();
+  let value = vehicleData.efficiency[model] || vehicleData.efficiency.default;
+  if (opts.unit === 'mpg') value = 282.481 / value;
+  const rounded = value.toFixed(1);
+  document.getElementById('efficiency').value = rounded;
+  document.getElementById('optEfficiency').value = rounded;
+  document.getElementById('vehNote').textContent = 
+    `Set to ${rounded} ${opts.unit === 'mpg' ? 'MPG' : 'l/100km'} (approximate). Prefer official UK WLTP figures in future versions.`;
+  // Persist immediately
+  saveOptions();
+}
+
+// Prefer calculated real-world MPG when available
+function preferCalculatedEfficiency() {
+  const logs = getLogs().filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  if (logs.length < 2) return;
+  const first = logs[0].odo;
+  const last = logs[logs.length-1].odo;
+  const dist = last - first;
+  const fuel = getLogs().filter(l => l.energyType !== 'charge' && l.odo > first && l.odo <= last)
+    .reduce((s,l) => s + (l.qty||0), 0);
+  if (dist > 0 && fuel > 0) {
+    const mpg = dist / (fuel / 4.546);
+    const opts = loadOptions();
+    const value = opts.unit === 'mpg' ? mpg : (fuel / dist) * 100;
+    document.getElementById('efficiency').value = value.toFixed(1);
+    document.getElementById('optEfficiency').value = value.toFixed(1);
+  }
+}
+
+// --- Station cache (coarse ~5 km grid) ---
+function gridKey(lat, lon) {
+  return `${Math.round(lat * 20) / 20}_${Math.round(lon * 20) / 20}`;
+}
+function saveStationCache(lat, lon, fuelCode, stations) {
+  const key = `stations_${gridKey(lat, lon)}_${fuelCode}`;
+  const entry = { ts: Date.now(), stations };
+  localStorage.setItem(key, JSON.stringify(entry));
+}
+function loadStationCache(lat, lon, fuelCode, maxAgeHours = 36) {
+  const key = `stations_${gridKey(lat, lon)}_${fuelCode}`;
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  try {
+    const entry = JSON.parse(raw);
+    const ageHours = (Date.now() - entry.ts) / 3600000;
+    if (ageHours > maxAgeHours) return null;
+    return { stations: entry.stations, ageHours };
+  } catch { return null; }
+}
+
+// --- Routing (OSRM public demo) with timeout ---
+function withTimeout(promise, ms = 4000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
+  ]);
+}
+async function routeDistance(lat1, lon1, lat2, lon2) {
+  const fallback = () => {
+    const straight = haversine(lat1, lon1, lat2, lon2);
+    return { km: straight * 1.3, minutes: (straight * 1.3 / 40) * 60 };
+  };
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=false`;
+    const res = await withTimeout(fetch(url), 4000);
+    if (!res.ok) throw new Error('routing failed');
+    const data = await res.json();
+    const route = data.routes?.[0];
+    if (!route) throw new Error('no route');
+    return { km: route.distance / 1000, minutes: route.duration / 60 };
+  } catch (e) {
+    return fallback();
+  }
+}
+
+async function fetchStations(lat, lon, radiusMiles, fuelCode) {
+  const directUrl = `${FUEL_API}?lat=${lat}&lon=${lon}&radius=${radiusMiles}&fuel=${fuelCode}&perPage=50&sort=distance`;
+  const proxyUrl = `https://proxy.cors.dev/?${encodeURIComponent(directUrl)}`;
+  try {
+    const res = await withTimeout(fetch(proxyUrl), 6000);
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    const list = (data.stations || data.data || []).map(s => {
+      const priceObj = (s.prices || []).find(p => p.fuel_type === fuelCode) || {};
+      const pricePence = s.price || priceObj.price || 0;
+      return {
+        name: s.name || s.tradingName || s.trading_name || 'Station',
+        brand: s.brand || s.operator || s.brand_name || '',
+        lat: s.lat || s.latitude || s.location?.latitude,
+        lon: s.lon || s.longitude || s.location?.longitude,
+        price: pricePence / 100,
+        priceUpdated: priceObj.price_last_updated || priceObj.price_change_effective_timestamp || s.updated_at || null,
+        cachedAt: Date.now()
+      };
+    }).filter(s => s.lat && s.lon && s.price > 0);
+    if (list.length) saveStationCache(lat, lon, fuelCode, list);
+    return list;
+  } catch (e) {
+    console.warn('Live API failed', e);
+    return null;
+  }
+}
+
+function initMap() {
+  map = L.map('map').setView([51.5074, -0.1278], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+  userMarker = L.marker([51.5074, -0.1278], { title: 'You' }).addTo(map);
+}
+
+function clearStationMarkers() {
+  stationMarkers.forEach(m => map.removeLayer(m));
+  stationMarkers = [];
+}
+
+function showOnMap(lat, lon, results) {
+  map.setView([lat, lon], 13);
+  userMarker.setLatLng([lat, lon]);
+  clearStationMarkers();
+  results.forEach((r, i) => {
+    const color = i === 0 ? '#4ade80' : i < 3 ? '#38bdf8' : '#94a3b8';
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;"></div>`,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7]
+    });
+    const m = L.marker([r.lat, r.lon], { icon }).addTo(map)
+      .bindPopup(`<b>${r.name}</b><br>£${r.totalCost.toFixed(2)} total<br>${r.price.toFixed(3)}/unit`);
+    stationMarkers.push(m);
+  });
+}
+
+async function calculate() {
+  const locStr = document.getElementById('location').value.trim();
+  const [lat, lon] = locStr.split(',').map(s => parseFloat(s.trim()));
+  if (isNaN(lat) || isNaN(lon)) { alert('Enter location as lat, lon'); return; }
+
+  const vehicleType = document.getElementById('vehicleType').value;
+  const opts = loadOptions();
+  let efficiency = parseFloat(document.getElementById('efficiency').value);
+  if (vehicleType !== 'ev' && opts.unit === 'mpg') {
+    efficiency = efficiencyToL100(efficiency, 'mpg');
+  }
+  const quantity = parseFloat(document.getElementById('quantity').value);
+  const maxTime = parseFloat(document.getElementById('maxTime').value);
+  const isReturn = document.getElementById('journeyType').value === 'return';
+  const radius = opts.radius;
+
+  document.getElementById('results').innerHTML = '<div class="loading">Loading stations…</div>';
+
+  let usingSample = false;
+  let cacheAgeHours = null;
+  let stations = [];
+  if (vehicleType === 'ev') {
+    stations = sampleEV.map(s => ({ ...s }));
+  } else {
+    const fuelCode = vehicleType === 'diesel' ? 'B7_STANDARD' : 'E10';
+    const live = await fetchStations(lat, lon, radius, fuelCode);
+    if (live && live.length) {
+      stations = live;
+    } else {
+      const cached = loadStationCache(lat, lon, fuelCode);
+      if (cached) {
+        stations = cached.stations;
+        cacheAgeHours = cached.ageHours;
+      } else {
+        usingSample = true;
+        stations = [
+          { name: "Tesco (sample)", brand: "Tesco", lat: 51.512, lon: -0.145, price: 1.429 },
+          { name: "Sainsbury's (sample)", brand: "Sainsbury's", lat: 51.498, lon: -0.112, price: 1.419 },
+          { name: "Asda (sample)", brand: "Asda", lat: 51.532, lon: -0.078, price: 1.409 },
+          { name: "Shell (sample)", brand: "Shell", lat: 51.521, lon: -0.098, price: 1.459 }
+        ];
+      }
+    }
+  }
+
+  const results = [];
+  // Pre-filter by straight-line to avoid routing every distant station
+  const candidates = stations
+    .map(s => ({ ...s, straight: haversine(lat, lon, s.lat, s.lon) }))
+    .sort((a, b) => a.straight - b.straight)
+    .slice(0, 20); // route at most 20 nearest
+
+  for (const s of candidates) {
+    const route = await routeDistance(lat, lon, s.lat, s.lon);
+    const roadKm = route.km;
+    const tripKm = isReturn ? roadKm * 2 : roadKm;
+    const tripMinutes = isReturn ? route.minutes * 2 : route.minutes;
+    if (tripMinutes > maxTime) continue;
+
+    const energyUsed = (tripKm / 100) * efficiency;
+    const travelCost = energyUsed * s.price;
+    const purchaseCost = quantity * s.price;
+    const totalCost = purchaseCost + travelCost;
+
+    results.push({
+      ...s,
+      roadKm: roadKm.toFixed(1),
+      tripMinutes: Math.round(tripMinutes),
+      energyUsed: energyUsed.toFixed(2),
+      travelCost: travelCost.toFixed(2),
+      purchaseCost: purchaseCost.toFixed(2),
+      totalCost,
+      effectiveUnit: (totalCost / quantity).toFixed(3)
+    });
+  }
+
+  // Age helper
+  function stationAgeHours(r) {
+    // Prefer API-provided price update time
+    if (r.priceUpdated) {
+      const ts = new Date(r.priceUpdated).getTime();
+      if (!isNaN(ts)) return (Date.now() - ts) / 3600000;
+    }
+    // When serving from cache, use cache age
+    if (cacheAgeHours != null) return cacheAgeHours;
+    // Fresh live fetch with no per-station timestamp
+    return null;
+  }
+
+  results.forEach(r => { r.ageHours = stationAgeHours(r); });
+  results.sort((a, b) => a.price - b.price);
+
+  showOnMap(lat, lon, results);
+
+  const container = document.getElementById('results');
+  if (!results.length) {
+    let msg = 'No stations within your time limit.';
+    if (usingSample) msg = 'Live prices unavailable and no cached data. Sample London stations are outside your time limit.';
+    else if (cacheAgeHours != null) msg = 'No stations within your time limit (using cached prices).';
+    container.innerHTML = `<div class="loading">${msg}</div>`;
+    return;
+  }
+  const unitLabel = vehicleType === 'ev' ? 'kWh' : 'litre';
+  let html = `<div class="results-summary">${results.length} station${results.length === 1 ? '' : 's'} within your time limit</div>`;
+  if (usingSample) {
+    html += '<div class="loading" style="margin-bottom:0.5rem;">Live prices unavailable — showing sample data only.</div>';
+  } else if (cacheAgeHours != null) {
+    const hours = cacheAgeHours < 1 ? Math.round(cacheAgeHours * 60) + ' min' : Math.round(cacheAgeHours) + ' hours';
+    let warn = '';
+    if (cacheAgeHours > 96) warn = ' · <strong>Cache is over 4 days old</strong>';
+    else if (cacheAgeHours > 48) warn = ' · Cache is over 2 days old';
+    html += `<div class="loading" style="margin-bottom:0.5rem;">Using cached prices · overall cache ${hours} old${warn}.</div>`;
+  } else {
+    html += '<div class="loading" style="margin-bottom:0.5rem;">Live prices just fetched.</div>';
+  }
+  html += results.map(r => {
+    let ageLabel = '';
+    if (r.ageHours != null && r.ageHours >= 0.05) {
+      const h = r.ageHours < 24 ? Math.round(r.ageHours) + 'h'
+              : Math.round(r.ageHours / 24) + 'd';
+      ageLabel = r.ageHours > 96 ? ` · <span style="color:#f87171;">price ${h} old</span>`
+               : r.ageHours > 48 ? ` · <span style="color:#fbbf24;">price ${h} old</span>`
+               : ` · price ${h} old`;
+    } else if (cacheAgeHours == null && !r.priceUpdated) {
+      ageLabel = ' · just fetched';
+    }
+    return `
+    <div class="station" data-lat="${r.lat}" data-lon="${r.lon}">
+      <div>
+        <h3>${r.name} <span class="badge">${r.brand}</span></h3>
+        <div class="meta">${r.roadKm} km · ${r.tripMinutes} min ${isReturn ? 'return' : 'one-way'} · £${r.price.toFixed(3)}/${unitLabel}${ageLabel}</div>
+      </div>
+      <div>
+        <div class="total">£${r.totalCost.toFixed(2)}</div>
+        <div class="breakdown">Buy £${r.purchaseCost}<br>Travel £${r.travelCost}</div>
+      </div>
+    </div>`;
+  }).join('');
+  container.innerHTML = html;
+
+  document.querySelectorAll('.station').forEach(el => {
+    el.addEventListener('click', () => {
+      const lat = parseFloat(el.dataset.lat);
+      const lon = parseFloat(el.dataset.lon);
+      map.setView([lat, lon], 15);
+    });
+  });
+}
+
+// Tabs
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#searchView, #logView, #historyView, #optionsView, #statsView').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+    if (btn.dataset.view === 'searchView') setTimeout(() => map.invalidateSize(), 100);
+    if (btn.dataset.view === 'historyView') renderHistory();
+    if (btn.dataset.view === 'statsView') renderStats();
+    if (btn.dataset.view === 'logView') prepareLogForm();
+  });
+});
+
+function updateStationSuggestions() {
+  const logs = getLogs();
+  const seen = new Set();
+  const stations = [];
+  logs.forEach(l => {
+    if (!l.loc) return;
+    const parts = l.loc.split(',').map(s => s.trim());
+    const isLatLon = parts.length === 2 && !isNaN(parseFloat(parts[0])) && !isNaN(parseFloat(parts[1]));
+    if (!isLatLon && !seen.has(l.loc)) {
+      seen.add(l.loc);
+      stations.push(l.loc);
+    }
+  });
+  const note = document.getElementById('stationSuggestNote');
+  const select = document.getElementById('stationQuickPick');
+  select.innerHTML = '<option value="">— Previous stations —</option>';
+  if (stations.length) {
+    stations.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      select.appendChild(opt);
+    });
+    select.style.display = 'block';
+    note.textContent = stations.length + ' previous station' + (stations.length === 1 ? '' : 's') + ' — pick from the list or type a new name.';
+  } else {
+    select.style.display = 'none';
+    note.textContent = 'No previous stations yet. Enter a name or lat, lon.';
+  }
+  select.onchange = () => {
+    if (select.value) {
+      document.getElementById('logLoc').value = select.value;
+    }
+  };
+}
+
+async function suggestNearestStation() {
+  const note = document.getElementById('stationSuggestNote');
+  const btn = document.getElementById('findNearest');
+  if (!navigator.geolocation) {
+    note.textContent = 'Geolocation not supported on this device.';
+    return;
+  }
+  btn.disabled = true;
+  note.textContent = 'Getting location…';
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    note.textContent = 'Looking up nearby stations…';
+    const stations = await fetchStations(lat, lon, 8, 'E10');
+    btn.disabled = false;
+    if (!stations || !stations.length) {
+      note.textContent = 'No nearby stations found. Enter manually.';
+      return;
+    }
+    stations.sort((a, b) => haversine(lat, lon, a.lat, a.lon) - haversine(lat, lon, b.lat, b.lon));
+    const nearest = stations[0];
+    const dist = haversine(lat, lon, nearest.lat, nearest.lon).toFixed(1);
+    note.innerHTML = `Nearest: <strong>${nearest.name}</strong> (${dist} km) <button type="button" id="useNearest" class="primary" style="padding:0.2rem 0.5rem; min-height:auto; margin-left:0.3rem; font-size:0.8rem;">Use</button>`;
+    document.getElementById('useNearest').onclick = () => {
+      document.getElementById('logLoc').value = nearest.name;
+      if (nearest.brand) document.getElementById('logBrand').value = nearest.brand;
+    };
+  }, (err) => {
+    btn.disabled = false;
+    note.textContent = 'Location denied or unavailable. Enter station manually.';
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+}
+
+document.getElementById('findNearest').addEventListener('click', suggestNearestStation);
+
+function prepareLogForm() {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  document.getElementById('logDate').value = now.toISOString().slice(0, 16);
+  const vType = document.getElementById('vehicleType').value;
+  const isEv = vType === 'ev';
+  const isHybrid = vType === 'hybrid';
+  document.getElementById('socRow').style.display = (isEv || isHybrid) ? 'block' : 'none';
+  document.getElementById('logTypeRow').style.display = isHybrid ? 'block' : 'none';
+  updateLogLabels();
+  updateStationSuggestions();
+}
+
+function updateLogLabels() {
+  const vType = document.getElementById('vehicleType').value;
+  const energyType = document.getElementById('logEnergyType')?.value || 'fuel';
+  const isCharge = vType === 'ev' || (vType === 'hybrid' && energyType === 'charge');
+  document.getElementById('logQty').placeholder = isCharge ? 'kWh' : 'litres';
+  document.getElementById('socRow').style.display = isCharge ? 'block' : 'none';
+}
+
+function getLogs() {
+  return JSON.parse(localStorage.getItem('fuelLogs') || '[]');
+}
+
+async function saveLog() {
+  const log = {
+    id: Date.now(),
+    date: document.getElementById('logDate').value,
+    odo: parseFloat(document.getElementById('logOdo').value) || null,
+    qty: parseFloat(document.getElementById('logQty').value) || null,
+    price: parseFloat(document.getElementById('logPrice').value) || null,
+    loc: document.getElementById('logLoc').value.trim(),
+    speed: parseFloat(document.getElementById('logSpeed').value) || null,
+    journey: document.getElementById('logJourney').value || null,
+    fuelType: document.getElementById('logFuelType').value === 'custom'
+      ? document.getElementById('logFuelTypeCustom').value.trim()
+      : (document.getElementById('logFuelType').value || null),
+    brand: document.getElementById('logBrand').value.trim() || null,
+    full: document.getElementById('logFull').checked,
+    soc: parseFloat(document.getElementById('logSoc').value) || null,
+    type: document.getElementById('vehicleType').value,
+    energyType: document.getElementById('logEnergyType')?.value || (document.getElementById('vehicleType').value === 'ev' ? 'charge' : 'fuel'),
+    reset: document.getElementById('logReset').checked,
+    temp: null
+  };
+  if (!log.qty || !log.price) {
+    alert('Quantity and price are required');
+    return;
+  }
+  // Resolve location for temperature
+  let lat = null, lon = null;
+  if (log.loc && log.loc.includes(',')) {
+    const parts = log.loc.split(',').map(s => parseFloat(s.trim()));
+    if (!isNaN(parts[0]) && !isNaN(parts[1])) { lat = parts[0]; lon = parts[1]; }
+  } else if (log.loc) {
+    // Try to geocode a station name via Nominatim
+    try {
+      const geoUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(log.loc + ', UK')}&format=json&limit=1`;
+      const gRes = await fetch(geoUrl, { headers: { 'Accept-Language': 'en' } });
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        if (gData[0]) { lat = parseFloat(gData[0].lat); lon = parseFloat(gData[0].lon); }
+      }
+    } catch (e) { /* ignore */ }
+  }
+  if (lat != null && lon != null) {
+    log.lat = lat;
+    log.lon = lon;
+    // Period average temperature since previous fill (Open-Meteo historical daily means)
+    const prevLogs = getLogs().filter(l => l.date && new Date(l.date) < new Date(log.date));
+    const prev = prevLogs.length ? prevLogs.sort((a,b) => new Date(b.date) - new Date(a.date))[0] : null;
+    let periodTemp = null;
+    if (prev && prev.date) {
+      try {
+        const start = prev.date.slice(0, 10);
+        const end = log.date.slice(0, 10);
+        const histUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${end}&daily=temperature_2m_mean&timezone=auto`;
+        const hRes = await fetch(histUrl);
+        if (hRes.ok) {
+          const hData = await hRes.json();
+          const means = (hData.daily?.temperature_2m_mean || []).filter(t => t != null);
+          if (means.length) periodTemp = means.reduce((a,b) => a+b, 0) / means.length;
+        }
+      } catch (e) { /* fall through */ }
+    }
+    if (periodTemp == null) {
+      try {
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`;
+        const wRes = await fetch(weatherUrl);
+        if (wRes.ok) {
+          const wData = await wRes.json();
+          periodTemp = wData.current?.temperature_2m ?? null;
+        }
+      } catch (e) { /* silent */ }
+    }
+    log.temp = periodTemp;
+  }
+
+  const logs = getLogs();
+  if (editingId) {
+    const idx = logs.findIndex(l => l.id === editingId);
+    if (idx !== -1) logs[idx] = { ...logs[idx], ...log, id: editingId };
+    editingId = null;
+    document.getElementById('saveLog').textContent = 'Save log';
+    alert('Log updated');
+  } else {
+    logs.push(log);
+    alert('Log saved (on this device only)');
+  }
+  localStorage.setItem('fuelLogs', JSON.stringify(logs));
+  // clear non-date fields
+  ['logOdo','logQty','logPrice','logLoc','logSpeed','logSoc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('logJourney').value = '';
+  document.getElementById('logFull').checked = true;
+  document.getElementById('logReset').checked = false;
+}
+
+function renderStats() {
+  const logs = getLogs().sort((a,b) => new Date(a.date) - new Date(b.date));
+  const el = document.getElementById('statsContent');
+  if (!logs.length) {
+    el.innerHTML = `<div class="empty-state">No logs yet.<br>Add your first fill-up to see statistics.<br><button class="primary" onclick="document.querySelector('.tab[data-view=\\'logView\\']').click()">Add a fill-up</button></div>`;
+    return;
+  }
+  const opts = loadOptions();
+  const totalSpent = logs.reduce((s, l) => s + (l.price || 0), 0);
+  const fuelLogs = logs.filter(l => l.energyType !== 'charge');
+  const chargeLogs = logs.filter(l => l.energyType === 'charge');
+
+  // Average cost per litre / kWh
+  const fuelQty = fuelLogs.reduce((s,l) => s + (l.qty||0), 0);
+  const chargeQty = chargeLogs.reduce((s,l) => s + (l.qty||0), 0);
+  const avgFuelPrice = fuelQty > 0 ? (fuelLogs.reduce((s,l)=>s+(l.price||0),0) / fuelQty).toFixed(3) : '—';
+  const avgChargePrice = chargeQty > 0 ? (chargeLogs.reduce((s,l)=>s+(l.price||0),0) / chargeQty).toFixed(3) : '—';
+
+  // Tank-to-tank efficiency with simple recency weighting
+  const fullWithOdo = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  let realEfficiency = '—';
+  let overallEfficiency = '—';
+  let totalDist = 0;
+  let mpgValue = null;
+  let segments = [];
+  if (fullWithOdo.length >= 2) {
+    // Build segments between consecutive full fills
+    for (let i = 1; i < fullWithOdo.length; i++) {
+      const prev = fullWithOdo[i-1];
+      const curr = fullWithOdo[i];
+      const dist = curr.odo - prev.odo;
+      const fuel = fuelLogs
+        .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
+        .reduce((s,l) => s + (l.qty||0), 0);
+      if (dist > 0 && fuel > 0) {
+        const days = (new Date(curr.date) - new Date(prev.date)) / (1000 * 60 * 60 * 24) || 1;
+        segments.push({ dist, fuel, mpg: dist / (fuel / 4.546), daily: dist / days });
+      }
+    }
+    if (segments.length) {
+      // Recency weights: newest = 1.0, then 0.7, 0.5, 0.35, 0.25...
+      const weights = segments.map((_, i) => Math.pow(0.7, segments.length - 1 - i));
+      const weightSum = weights.reduce((a,b) => a+b, 0);
+      const weightedMpg = segments.reduce((s, seg, i) => s + seg.mpg * weights[i], 0) / weightSum;
+      mpgValue = weightedMpg;
+      totalDist = segments.reduce((s, seg) => s + seg.dist, 0);
+      const totalFuel = segments.reduce((s,seg)=>s+seg.fuel,0);
+      const overallMpg = totalDist / (totalFuel / 4.546);
+      const l100 = (totalFuel / totalDist) * 100;
+      realEfficiency = opts.unit === 'mpg' ? weightedMpg.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+      overallEfficiency = opts.unit === 'mpg' ? overallMpg.toFixed(1) + ' MPG' : l100.toFixed(1) + ' l/100km';
+    }
+  }
+
+  // Cost per mile
+  const costPerMile = totalDist > 0 ? '£' + (totalSpent / totalDist).toFixed(2) : '—';
+
+  // Distance since last full + two range figures
+  const lastFull = fullWithOdo.length ? fullWithOdo[fullWithOdo.length-1] : null;
+  const lastLog = logs[logs.length - 1];
+  const distSinceLast = (lastLog && lastLog.odo && lastFull) 
+    ? (lastLog.odo - lastFull.odo).toFixed(0) + ' miles' 
+    : '—';
+  // Efficiency by journey type — derive type from mileage-weighted average speed across the segment
+  const journeyEff = {};
+  const typeSegments = { urban: [], mixed: [], highway: [] };
+  const fulls = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    const segmentFills = fuelLogs
+      .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
+      .sort((a,b) => a.odo - b.odo);
+    const fuel = segmentFills.reduce((s,l) => s + (l.qty||0), 0);
+    if (dist <= 0 || fuel <= 0) continue;
+
+    // Mileage-weighted average speed across fills in the segment
+    let weightedSpeed = 0, weightSum = 0;
+    let lastOdo = prev.odo;
+    segmentFills.forEach(f => {
+      if (f.speed && f.odo > lastOdo) {
+        const miles = f.odo - lastOdo;
+        weightedSpeed += f.speed * miles;
+        weightSum += miles;
+        lastOdo = f.odo;
+      }
+    });
+    const avgSpeed = weightSum > 0 ? weightedSpeed / weightSum : null;
+
+    // Classify from weighted speed (or fall back to ending fill's label)
+    let derived = curr.journey || 'mixed';
+    if (avgSpeed != null) {
+      if (avgSpeed < 30) derived = 'urban';
+      else if (avgSpeed <= 50) derived = 'mixed';
+      else derived = 'highway';
+    }
+    if (typeSegments[derived]) {
+      const mpg = dist / (fuel / 4.546);
+      typeSegments[derived].push(mpg);
+    }
+  }
+  for (const [type, arr] of Object.entries(typeSegments)) {
+    if (arr.length) {
+      const avg = arr.reduce((a,b) => a+b, 0) / arr.length;
+      journeyEff[type] = opts.unit === 'mpg' ? avg.toFixed(1) + ' MPG' : ((282.481 / avg)).toFixed(1) + ' l/100km';
+    }
+  }
+
+  let fullTankRange = '—';
+  let currentRange = '—';
+  if (mpgValue && opts.tank) {
+    const fullGallons = opts.tank / 4.546;
+    // Prefer a range based on journey-type efficiencies when available
+    const typeMpgs = Object.values(journeyEff).map(s => parseFloat(s)).filter(n => !isNaN(n));
+    if (typeMpgs.length >= 2) {
+      const minR = Math.round(Math.min(...typeMpgs) * fullGallons);
+      const maxR = Math.round(Math.max(...typeMpgs) * fullGallons);
+      fullTankRange = minR + ' - ' + maxR + ' miles (by journey type)';
+    } else {
+      fullTankRange = Math.round(mpgValue * fullGallons) + ' miles (est. full tank)';
+    }
+    // Current range: start from full (or last quantity), then subtract estimated use since last full fill
+    let litresNow = (lastLog && lastLog.full) ? opts.tank : (lastLog?.qty || 0);
+    if (lastFull && lastFull.date && mpgValue) {
+      const daysSince = (Date.now() - new Date(lastFull.date).getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSince > 0.5) {
+        // Recency-weighted average daily miles (same weights as MPG)
+        const weights = segments.map((_, i) => Math.pow(0.7, segments.length - 1 - i));
+        const weightSum = weights.reduce((a,b) => a+b, 0);
+        const avgDailyMiles = segments.reduce((s, seg, i) => s + seg.daily * weights[i], 0) / weightSum;
+        const estMilesDriven = avgDailyMiles * daysSince;
+        const litresUsed = (estMilesDriven / mpgValue) * 4.546;
+        litresNow = Math.max(0, litresNow - litresUsed);
+      }
+    }
+    if (litresNow > 0) {
+      currentRange = Math.round(mpgValue * (litresNow / 4.546)) + ' miles (est. now)';
+    }
+  }
+
+  // Temperature bands: Cold <5, Cool 5-15, Mild 15-25, Warm 25-30, Hot >30
+  let tempNote = '';
+  const tempBands = { cold: [], cool: [], mild: [], warm: [], hot: [] };
+  const fullsForTemp = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  for (let i = 1; i < fullsForTemp.length; i++) {
+    const prev = fullsForTemp[i-1];
+    const curr = fullsForTemp[i];
+    const dist = curr.odo - prev.odo;
+    const fuel = fuelLogs
+      .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
+      .reduce((s,l) => s + (l.qty||0), 0);
+    if (dist <= 0 || fuel <= 0 || curr.temp == null) continue;
+    const mpg = dist / (fuel / 4.546);
+    const t = curr.temp;
+    if (t < 5) tempBands.cold.push(mpg);
+    else if (t < 15) tempBands.cool.push(mpg);
+    else if (t <= 25) tempBands.mild.push(mpg);
+    else if (t <= 30) tempBands.warm.push(mpg);
+    else tempBands.hot.push(mpg);
+  }
+  const bandLabels = { cold: 'Cold (<5°C)', cool: 'Cool (5–15°C)', mild: 'Mild (15–25°C)', warm: 'Warm (25–30°C)', hot: 'Hot (>30°C)' };
+  const bandAvgs = {};
+  for (const [k, arr] of Object.entries(tempBands)) {
+    if (arr.length) bandAvgs[k] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
+  const bandCount = Object.keys(bandAvgs).length;
+  if (bandCount >= 2) {
+    tempNote = Object.entries(bandAvgs).map(([k, avg]) => `${bandLabels[k]}: ${avg.toFixed(1)} MPG (${tempBands[k].length})`).join(' · ');
+  } else if (bandCount === 1) {
+    tempNote = 'Temperature data present. Need segments in at least two bands for a comparison.';
+  }
+
+  // Controlled for journey type: efficiency by fuel+brand within each journey type
+  const controlled = {};
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    if (dist <= 0 || !curr.journey) continue;
+    const segFuel = fuelLogs.filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo);
+    const byKey = {};
+    segFuel.forEach(l => {
+      if (!l.fuelType || !l.qty) return;
+      const key = (l.fuelType || '') + ' · ' + (l.brand || 'Unknown');
+      if (!byKey[key]) byKey[key] = 0;
+      byKey[key] += l.qty;
+    });
+    const totalFuel = Object.values(byKey).reduce((a,b)=>a+b, 0);
+    if (totalFuel <= 0) continue;
+    const mpg = dist / (totalFuel / 4.546);
+    const dominant = Object.entries(byKey).sort((a,b) => b[1] - a[1])[0][0];
+    const jt = curr.journey;
+    if (!controlled[jt]) controlled[jt] = {};
+    if (!controlled[jt][dominant]) controlled[jt][dominant] = [];
+    controlled[jt][dominant].push(mpg);
+  }
+  // Single journey-adjusted MPG per fuel+brand (weighted to overall journey mix)
+  const jtWeights = {};
+  let totalSegs = 0;
+  for (const jt of Object.keys(controlled)) {
+    const n = Object.values(controlled[jt]).reduce((s, arr) => s + arr.length, 0);
+    jtWeights[jt] = n;
+    totalSegs += n;
+  }
+  for (const jt of Object.keys(jtWeights)) jtWeights[jt] /= totalSegs || 1;
+
+  const fuelEff = {};
+  const typeOverall = {};
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    if (dist <= 0) continue;
+    const segFuel = fuelLogs.filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo);
+    const byKey = {};
+    segFuel.forEach(l => {
+      if (!l.fuelType || !l.qty) return;
+      const brand = l.brand || 'Unknown';
+      const key = l.fuelType + ' · ' + brand;
+      if (!byKey[key]) byKey[key] = 0;
+      byKey[key] += l.qty;
+    });
+    const totalFuel = Object.values(byKey).reduce((a,b)=>a+b, 0);
+    if (totalFuel <= 0) continue;
+    const mpg = dist / (totalFuel / 4.546);
+    // Overall for the dominant fuel type
+    const dominantKey = Object.entries(byKey).sort((a,b) => b[1] - a[1])[0][0];
+    const dominantType = dominantKey.split(' · ')[0];
+    if (!typeOverall[dominantType]) typeOverall[dominantType] = [];
+    typeOverall[dominantType].push(mpg);
+    if (!fuelEff[dominantKey]) fuelEff[dominantKey] = [];
+    fuelEff[dominantKey].push(mpg);
+  }
+  const fuelEffAvgs = {};
+  for (const [key, arr] of Object.entries(fuelEff)) {
+    if (arr.length) fuelEffAvgs[key] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
+  const typeOverallAvgs = {};
+  for (const [type, arr] of Object.entries(typeOverall)) {
+    if (arr.length) typeOverallAvgs[type] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
+
+  // Journey-adjusted averages (after fuelEffAvgs is defined)
+  const adjustedAvgs = {};
+  for (const key of Object.keys(fuelEffAvgs)) {
+    let weighted = 0;
+    let weightSum = 0;
+    for (const jt of Object.keys(controlled)) {
+      if (controlled[jt][key] && controlled[jt][key].length) {
+        const avg = controlled[jt][key].reduce((a,b)=>a+b,0) / controlled[jt][key].length;
+        const w = jtWeights[jt] || 0;
+        weighted += avg * w;
+        weightSum += w;
+      }
+    }
+    if (weightSum > 0) adjustedAvgs[key] = weighted / weightSum;
+  }
+  const adjustedLine = Object.keys(adjustedAvgs).length
+    ? 'Journey-adjusted: ' + Object.entries(adjustedAvgs).map(([k,v]) => k + ' ' + v.toFixed(1)).join(' · ')
+    : '';
+
+  el.innerHTML = `
+    <div class="stat-card">
+      <h3>Recent-weighted efficiency</h3>
+      <div class="value">${realEfficiency}</div>
+      <div class="small">Total history: ${overallEfficiency}</div>
+    </div>
+    <div class="stat-card">
+      <h3>Estimated ranges</h3>
+      <div>Full tank: <strong>${fullTankRange}</strong></div>
+      <div>Current: <strong>${currentRange}</strong></div>
+    </div>
+    <div class="stat-card">
+      <h3>Cost</h3>
+      <div>Total spent: <strong>£${totalSpent.toFixed(2)}</strong></div>
+      <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
+      <div style="margin-top:0.4rem;">Avg price: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
+      <div>Cost per mile: <strong>${costPerMile}</strong></div>
+    </div>
+    <div class="stat-card">
+      <h3>Usage</h3>
+      <div>Distance since last full: ${distSinceLast}</div>
+      <div style="margin-top:0.6rem;">Efficiency by journey type</div>
+      <div style="height:140px; position:relative; margin-top:0.4rem;">
+        <canvas id="journeyChart"></canvas>
+      </div>
+      <div style="margin-top:0.8rem;">Efficiency trend (recent fills)</div>
+      <div style="height:140px; position:relative; margin-top:0.4rem;">
+        <canvas id="trendChart"></canvas>
+      </div>
+      <div style="margin-top:0.4rem;">Efficiency by fuel type & brand</div>
+      <div class="small" style="margin-top:0.2rem;">${Object.keys(typeOverallAvgs).map(t => '<strong>' + t + ' overall: ' + typeOverallAvgs[t].toFixed(1) + ' MPG</strong>').join(' · ') || ''}</div>
+      <div style="height:160px; position:relative; margin-top:0.4rem;">
+        <canvas id="fuelChart"></canvas>
+      </div>
+      <div class="small" id="fuelTypeStatsLine">${Object.keys(fuelEffAvgs).length ? Object.entries(fuelEffAvgs).map(([t,a]) => t + ': ' + a.toFixed(1) + ' MPG').join(' · ') : 'No fuel-type efficiency data yet.'}</div>
+      <div class="small" style="margin-top:0.3rem;">${controlledNote || 'Need journey type on fills for controlled comparison.'}</div>
+    </div>
+      <div style="margin-top:0.8rem;">Efficiency by temperature</div>
+      <div style="height:140px; position:relative; margin-top:0.4rem;">
+        <canvas id="tempChart"></canvas>
+      </div>
+      <div class="small" style="margin-top:0.3rem;">${tempNote || 'No temperature comparison yet.'}</div>
+    <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
+  `;
+
+  // Journey type bar chart
+  const jLabels = ['Urban','Mixed','Highway'];
+  const jKeys = ['urban','mixed','highway'];
+  const jData = jKeys.map(k => {
+    const s = journeyEff[k];
+    return s ? parseFloat(s) : 0;
+  });
+  if (window._journeyChart) window._journeyChart.destroy();
+  const jCtx = document.getElementById('journeyChart');
+  if (jCtx && jData.some(v => v > 0)) {
+    window._journeyChart = new Chart(jCtx, {
+      type: 'bar',
+      data: {
+        labels: jLabels,
+        datasets: [{ label: opts.unit === 'mpg' ? 'MPG' : 'l/100km', data: jData, backgroundColor: ['#22d3ee','#a78bfa','#34d399'] }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // Efficiency trend (last up to 10 segments)
+  if (window._trendChart) window._trendChart.destroy();
+  const tCtx = document.getElementById('trendChart');
+  if (tCtx && segments.length) {
+    const recent = segments.slice(-10);
+    window._trendChart = new Chart(tCtx, {
+      type: 'line',
+      data: {
+        labels: recent.map((_,i) => (i+1).toString()),
+        datasets: [{ label: opts.unit === 'mpg' ? 'MPG' : 'l/100km', data: recent.map(s => opts.unit === 'mpg' ? s.mpg : (282.481 / s.mpg)), borderColor: '#22d3ee', tension: 0.3, pointRadius: 3 }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // Temperature band chart
+  if (window._tempChart) window._tempChart.destroy();
+  const tempCtx = document.getElementById('tempChart');
+  if (tempCtx && bandCount >= 1) {
+    const keys = ['cold','cool','mild','warm','hot'].filter(k => bandAvgs[k]);
+    window._tempChart = new Chart(tempCtx, {
+      type: 'bar',
+      data: {
+        labels: keys.map(k => bandLabels[k]),
+        datasets: [{ label: 'MPG', data: keys.map(k => bandAvgs[k]), backgroundColor: ['#60a5fa','#38bdf8','#4ade80','#fbbf24'] }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // Fuel type efficiency chart
+  if (window._fuelChart) window._fuelChart.destroy();
+  const fCtx = document.getElementById('fuelChart');
+  if (fCtx && Object.keys(fuelEffAvgs).length) {
+    const types = Object.keys(fuelEffAvgs).sort();
+    window._fuelChart = new Chart(fCtx, {
+      type: 'bar',
+      data: {
+        labels: types,
+        datasets: [{ label: 'MPG', data: types.map(t => fuelEffAvgs[t]), backgroundColor: '#a78bfa' }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+}
+
+function renderHistory() {
+  const logs = getLogs().sort((a,b) => new Date(b.date) - new Date(a.date));
+  const summary = document.getElementById('historySummary');
+  const list = document.getElementById('historyList');
+  if (!logs.length) {
+    summary.innerHTML = `<div class="empty-state">No logs yet.<br>Add your first fill-up to start building history.<br><button class="primary" onclick="document.querySelector('.tab[data-view=\\'logView\\']').click()">Add a fill-up</button></div>`;
+    list.innerHTML = '';
+    return;
+  }
+  const totalSpent = logs.reduce((s, l) => s + (l.price || 0), 0);
+  const fuelSpent = logs.filter(l => l.energyType !== 'charge').reduce((s, l) => s + (l.price || 0), 0);
+  const chargeSpent = logs.filter(l => l.energyType === 'charge').reduce((s, l) => s + (l.price || 0), 0);
+
+  // Find the most recent reset (if any) and only use logs after it for period stats
+  const resetIndex = logs.findIndex(l => l.reset);
+  const periodLogs = resetIndex === -1 ? logs : logs.slice(0, resetIndex + 1); // logs are newest-first
+  const periodFull = periodLogs.filter(l => l.full && l.odo);
+
+  let costPerMile = '—';
+  let periodNote = '';
+  if (periodFull.length >= 2) {
+    const sorted = [...periodFull].sort((a,b) => a.odo - b.odo);
+    const dist = sorted[sorted.length-1].odo - sorted[0].odo;
+    const spentInPeriod = periodLogs
+      .filter(l => l.odo >= sorted[0].odo && l.odo <= sorted[sorted.length-1].odo)
+      .reduce((s,l) => s + (l.price||0), 0);
+    if (dist > 0) costPerMile = '£' + (spentInPeriod / dist).toFixed(2) + ' / unit distance';
+  }
+  if (resetIndex !== -1) periodNote = ' (since last reset)';
+  summary.innerHTML = `<strong>Total spent:</strong> £${totalSpent.toFixed(2)} 
+    (Fuel £${fuelSpent.toFixed(2)} · Electricity £${chargeSpent.toFixed(2)}) 
+    &nbsp;·&nbsp; <strong>Est. cost per distance:</strong> ${costPerMile}<br>
+    <span class="small">${logs.length} logs · Reset marks a gap (for accurate segmenting later) but data continues to accumulate. Partial fills roll forward within continuous periods.</span>`;
+  list.innerHTML = logs.map((l, idx) => {
+    const prev = idx < logs.length - 1 ? logs[idx + 1] : null;
+    let avgTemp = l.temp != null ? l.temp.toFixed(1) + '°C' : '—';
+    // Placeholder — real period average is calculated asynchronously below
+    return `
+    <div class="log-entry" data-id="${l.id}" style="cursor:pointer;">
+      <strong>${new Date(l.date).toLocaleString()}</strong> 
+      ${l.full ? '<span class="badge">Full</span>' : '<span class="badge">Partial</span>'} 
+      ${l.reset ? '<span class="badge">Reset</span>' : ''}
+      ${l.journey ? '<span class="badge">' + l.journey + '</span>' : ''}
+      <div class="meta">
+        Odo: ${l.odo ?? '—'} · ${l.energyType === 'charge' ? 'Charge' : 'Fuel'}: ${l.qty} · £${l.price?.toFixed(2)}
+        ${l.loc ? ' · ' + l.loc : ''}
+        ${l.soc != null ? ' · SoC ' + l.soc + '%' : ''}
+        · <span class="period-temp" data-idx="${idx}">Period avg temp: ${avgTemp}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Calculate true period averages asynchronously
+  logs.forEach(async (l, idx) => {
+    if (idx >= logs.length - 1) return;
+    const prev = logs[idx + 1];
+    if (!l.date || !prev.date || !l.lat || !l.lon) return;
+    try {
+      const start = prev.date.slice(0, 10);
+      const end = l.date.slice(0, 10);
+      const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${l.lat}&longitude=${l.lon}&start_date=${start}&end_date=${end}&daily=temperature_2m_mean`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      const means = data.daily?.temperature_2m_mean || [];
+      const valid = means.filter(t => t != null);
+      if (valid.length) {
+        const avg = (valid.reduce((a,b) => a+b, 0) / valid.length).toFixed(1);
+        const span = document.querySelector(`.period-temp[data-idx="${idx}"]`);
+        if (span) span.textContent = `Period avg temp: ${avg}°C`;
+      }
+    } catch (e) { /* ignore */ }
+  });
+
+  document.querySelectorAll('.log-entry').forEach(el => {
+    el.addEventListener('click', () => editLog(parseInt(el.dataset.id)));
+  });
+}
+
+let editingId = null;
+
+function editLog(id) {
+  const logs = getLogs();
+  const log = logs.find(l => l.id === id);
+  if (!log) return;
+  editingId = id;
+  document.getElementById('logDate').value = log.date || '';
+  document.getElementById('logOdo').value = log.odo ?? '';
+  document.getElementById('logQty').value = log.qty ?? '';
+  document.getElementById('logPrice').value = log.price ?? '';
+  document.getElementById('logLoc').value = log.loc || '';
+  document.getElementById('logSpeed').value = log.speed ?? '';
+  document.getElementById('logJourney').value = log.journey || '';
+  document.getElementById('logFull').checked = !!log.full;
+  document.getElementById('logReset').checked = !!log.reset;
+  document.getElementById('logSoc').value = log.soc ?? '';
+  if (document.getElementById('logEnergyType')) document.getElementById('logEnergyType').value = log.energyType || 'fuel';
+  document.getElementById('saveLog').textContent = 'Update log';
+  // switch to log tab
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#searchView, #logView, #historyView, #optionsView, #statsView').forEach(v => v.classList.remove('active'));
+  document.querySelector('.tab[data-view="logView"]').classList.add('active');
+  document.getElementById('logView').classList.add('active');
+  // Do not call prepareLogForm() here — it would overwrite the loaded values
+  updateLogLabels();
+}
+
+document.getElementById('logSpeed').addEventListener('input', () => {
+  const speed = parseFloat(document.getElementById('logSpeed').value);
+  const sel = document.getElementById('logJourney');
+  if (!speed || isNaN(speed)) return;
+  // Simple majority suggestion (assumes mph; adjust thresholds if needed)
+  if (speed < 30) sel.value = 'urban';
+  else if (speed <= 50) sel.value = 'mixed';
+  else sel.value = 'highway';
+});
+document.getElementById('logFuelType').addEventListener('change', () => {
+  document.getElementById('logFuelTypeCustom').style.display =
+    document.getElementById('logFuelType').value === 'custom' ? 'block' : 'none';
+});
+document.getElementById('saveLog').addEventListener('click', saveLog);
+document.getElementById('vehicleType').addEventListener('change', () => {
+  updateUnits();
+  if (document.getElementById('logView').classList.contains('active')) prepareLogForm();
+});
+
+document.getElementById('geoBtn').addEventListener('click', () => {
+  const btn = document.getElementById('geoBtn');
+  if (!navigator.geolocation) {
+    alert('Geolocation is not supported by this browser');
+    return;
+  }
+  btn.textContent = 'Locating…';
+  btn.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude.toFixed(5);
+      const lon = pos.coords.longitude.toFixed(5);
+      document.getElementById('location').value = `${lat}, ${lon}`;
+      if (map && userMarker) {
+        map.setView([lat, lon], 13);
+        userMarker.setLatLng([lat, lon]);
+      }
+      btn.textContent = 'Use my location';
+      btn.disabled = false;
+      // Auto-calculate once location is confirmed
+      calculate();
+    },
+    err => {
+      alert('Could not get location: ' + (err.message || 'permission denied'));
+      btn.textContent = 'Use my location';
+      btn.disabled = false;
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
+document.getElementById('vehicleType').addEventListener('change', () => {
+  updateUnits();
+  saveOptions();
+});
+document.getElementById('calcBtn').addEventListener('click', calculate);
+document.getElementById('saveOpts').addEventListener('click', saveOptions);
+document.getElementById('loadSample')?.addEventListener('click', async () => {
+  if (!confirm('Replace current logs with sample UK diesel data?')) return;
+  try {
+    const res = await fetch('./sample-diesel-logs.json');
+    if (!res.ok) throw new Error('Sample file not found');
+    const data = await res.json();
+    localStorage.setItem('fuelLogs', JSON.stringify(data));
+    alert('Sample data loaded. Switch to Stats or History to see it.');
+    renderStats();
+    renderHistory();
+  } catch (e) {
+    alert('Could not load sample data: ' + e.message);
+  }
+});
+
+document.getElementById('vehYear').addEventListener('change', loadMakes);
+document.getElementById('vehMake').addEventListener('change', loadModels);
+document.getElementById('vehModel').addEventListener('change', applyVehicleEfficiency);
+
+// Init
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+try {
+  initMap();
+  applyOptionsToForm();
+  loadYears();
+  renderStats();
+  preferCalculatedEfficiency();
+  calculate();
+} catch (err) {
+  console.error(err);
+  document.body.insertAdjacentHTML('beforeend', '<div style="padding:1rem;color:#f87171;">App error: ' + err.message + '</div>');
+}
+</script>
+</body>
+</html>
