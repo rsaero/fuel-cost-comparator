@@ -1476,7 +1476,12 @@ function renderStats() {
   if (window._fuelChart) window._fuelChart.destroy();
   const fCtx = document.getElementById('fuelChart');
   if (fCtx && Object.keys(adjustedAvgs).length) {
-    const types = Object.keys(adjustedAvgs).sort();
+    const types = Object.keys(adjustedAvgs).sort((a, b) => {
+      const typeA = a.split(' · ')[0];
+      const typeB = b.split(' · ')[0];
+      if (typeA !== typeB) return typeA.localeCompare(typeB);
+      return adjustedAvgs[b] - adjustedAvgs[a];
+    });
     window._fuelChart = new Chart(fCtx, {
       type: 'bar',
       data: {
