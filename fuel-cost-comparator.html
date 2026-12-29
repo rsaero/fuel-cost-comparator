@@ -1312,18 +1312,33 @@ function renderStats() {
     if (!controlled[jt][dominant]) controlled[jt][dominant] = [];
     controlled[jt][dominant].push(mpg);
   }
-  // Build summary text
-  let controlledNote = '';
-  const jtOrder = ['urban','mixed','highway'];
-  const lines = [];
-  jtOrder.forEach(jt => {
-    if (!controlled[jt]) return;
-    const entries = Object.entries(controlled[jt])
-      .filter(([,arr]) => arr.length >= 1)
-      .map(([k, arr]) => k + ' ' + (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1));
-    if (entries.length) lines.push(jt.charAt(0).toUpperCase() + jt.slice(1) + ': ' + entries.join(', '));
-  });
-  if (lines.length) controlledNote = 'Controlled for journey type — ' + lines.join(' · ');
+  // Single journey-adjusted MPG per fuel+brand (weighted to overall journey mix)
+  const jtWeights = {};
+  let totalSegs = 0;
+  for (const jt of Object.keys(controlled)) {
+    const n = Object.values(controlled[jt]).reduce((s, arr) => s + arr.length, 0);
+    jtWeights[jt] = n;
+    totalSegs += n;
+  }
+  for (const jt of Object.keys(jtWeights)) jtWeights[jt] /= totalSegs || 1;
+
+  const adjustedAvgs = {};
+  for (const key of Object.keys(fuelEffAvgs)) {
+    let weighted = 0;
+    let weightSum = 0;
+    for (const jt of Object.keys(controlled)) {
+      if (controlled[jt][key] && controlled[jt][key].length) {
+        const avg = controlled[jt][key].reduce((a,b)=>a+b,0) / controlled[jt][key].length;
+        const w = jtWeights[jt] || 0;
+        weighted += avg * w;
+        weightSum += w;
+      }
+    }
+    if (weightSum > 0) adjustedAvgs[key] = weighted / weightSum;
+  }
+  const adjustedLine = Object.keys(adjustedAvgs).length
+    ? 'Journey-adjusted: ' + Object.entries(adjustedAvgs).map(([k,v]) => k + ' ' + v.toFixed(1)).join(' · ')
+    : '';
   const fuelEff = {};
   const typeOverall = {};
   for (let i = 1; i < fulls.length; i++) {
