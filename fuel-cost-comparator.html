@@ -1465,16 +1465,24 @@ function renderStats() {
       <div>Full tank: <strong>${fullTankRange}</strong></div>
       <div>Current: <strong>${currentRange}</strong></div>
     </div>
-    <div class="stat-card">
-      <h3>Cost per mile</h3>
-      <div class="value">${costPerMile}</div>
-      <div class="small">Total spent: £${totalSpent.toFixed(2)}</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1rem;">
+      <div class="stat-card" style="margin-bottom:0;">
+        <h3>Cost per mile</h3>
+        <div class="value">${costPerMile}</div>
+        <div class="small">Total spent: £${totalSpent.toFixed(2)}</div>
+      </div>
+      <div class="stat-card" style="margin-bottom:0;">
+        <h3>Cost details</h3>
+        <div>Fuel: <strong>£${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
+        <div>Electricity: <strong>£${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
+        <div class="small" style="margin-top:0.3rem;">Avg: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
+      </div>
     </div>
-    <div class="section-heading">Cost details</div>
     <div class="stat-card">
-      <div>Fuel: <strong>£${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
-      <div>Electricity: <strong>£${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
-      <div style="margin-top:0.4rem;">Avg price: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
+      <div>Cost per mile trend</div>
+      <div style="height:140px; position:relative; margin-top:0.4rem;">
+        <canvas id="costTrendChart"></canvas>
+      </div>
     </div>
     <div class="section-heading">Performance</div>
     <div class="stat-card">
@@ -1600,7 +1608,23 @@ function renderStats() {
     });
   }
 
-  // Fuel chart is rendered by the toggle function above
+  // Cost per mile trend
+  if (window._costTrendChart) window._costTrendChart.destroy();
+  const cCtx = document.getElementById('costTrendChart');
+  if (cCtx && segments.length) {
+    const costPerMileValues = segments.map(s => {
+      const segCost = (s.fuel / 4.546) * parseFloat(avgFuelPrice) || 0;
+      return s.dist > 0 ? segCost / s.dist : 0;
+    });
+    window._costTrendChart = new Chart(cCtx, {
+      type: 'line',
+      data: {
+        labels: segments.map((_, i) => (i + 1).toString()),
+        datasets: [{ label: '£/mile', data: costPerMileValues, borderColor: '#4ade80', tension: 0.3, pointRadius: 2 }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
 }
 
 function renderHistory() {
