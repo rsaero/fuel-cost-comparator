@@ -18,9 +18,20 @@
     --muted: #94a3b8;
     --border: #334155;
   }
+  [data-theme="light"] {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --accent: #0284c7;
+    --green: #16a34a;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
   * { box-sizing: border-box; }
   body {
     font-family: system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
     background: var(--bg);
     color: var(--text);
     margin: 0;
@@ -30,13 +41,13 @@
     flex-direction: column;
   }
   header {
-    padding: 0.75rem 1rem;
+    padding: 0.85rem 1rem;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: center;
     align-items: center;
   }
-  h1 { font-size: 1.15rem; margin: 0; }
+  h1 { font-size: 1.4rem; margin: 0; font-weight: 700; }
   .tabs {
     position: fixed;
     bottom: 0;
@@ -53,58 +64,89 @@
     background: transparent;
     border: none;
     color: var(--muted);
-    padding: 0.5rem 0.15rem;
-    font-size: 0.7rem;
+    padding: 0.55rem 0.15rem;
+    font-size: 0.75rem;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.1rem;
-    min-height: 48px;
+    gap: 0.15rem;
+    min-height: 52px;
+    position: relative;
   }
-  .tab .icon { font-size: 1.15rem; line-height: 1; }
+  .tab .icon { font-size: 1.25rem; line-height: 1; }
   .tab.active { color: var(--accent); font-weight: 600; }
-  main { flex: 1; display: flex; overflow: hidden; padding-bottom: 60px; }
+  .tab.active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 3px;
+    background: var(--accent);
+    border-radius: 0 0 3px 3px;
+  }
+  main { flex: 1; display: flex; overflow: hidden; padding-bottom: 64px; }
   #searchView, #logView, #historyView, #optionsView, #statsView { flex: 1; display: none; overflow: auto; }
   #searchView.active, #logView.active, #historyView.active, #optionsView.active, #statsView.active { display: block; }
   #map { height: 32vh; min-height: 180px; position: sticky; top: 0; z-index: 20; }
   .controls {
-    padding: 1rem;
+    padding: 1.1rem;
     background: var(--card);
     border-bottom: 1px solid var(--border);
   }
-  .grid { display: flex; flex-direction: column; gap: 0.75rem; }
+  .grid { display: flex; flex-direction: column; gap: 0.85rem; }
   .version-footer { display: none; }
-  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.25rem; font-weight: 500; }
   input, select {
     width: 100%;
-    padding: 0.45rem 0.65rem;
-    border-radius: 6px;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
     border: 1px solid var(--border);
-    background: #0f172a;
+    background: var(--bg);
     color: var(--text);
-    font-size: 0.95rem;
+    font-size: 1rem;
+    min-height: 44px;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
   }
   button.primary {
     background: var(--accent);
     color: #0f172a;
     border: none;
-    padding: 0.75rem 1.2rem;
-    border-radius: 8px;
+    padding: 0.8rem 1.3rem;
+    border-radius: 10px;
     font-weight: 600;
     cursor: pointer;
     margin-top: 0.5rem;
     min-height: 48px;
+    font-size: 1rem;
   }
+  button.primary:active { opacity: 0.85; }
+  button.secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  button.secondary:active { background: rgba(56, 189, 248, 0.1); }
   .stat-card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 0.9rem 1rem;
-    margin-bottom: 0.75rem;
+    border-radius: 14px;
+    padding: 1.1rem 1.15rem;
+    margin-bottom: 0.85rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
   }
-  .stat-card h3 { margin: 0 0 0.35rem 0; font-size: 0.95rem; color: var(--muted); font-weight: 500; }
-  .stat-card .value { font-size: 1.35rem; font-weight: 700; color: var(--green); }
+  .stat-card h3 { margin: 0 0 0.4rem 0; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
+  .stat-card .value { font-size: 1.5rem; font-weight: 700; color: var(--green); }
   .suggest-list {
     background: var(--card);
     border: 1px solid var(--border);
@@ -116,58 +158,59 @@
     z-index: 30;
   }
   .suggest-item {
-    padding: 0.6rem 0.8rem;
+    padding: 0.65rem 0.85rem;
     cursor: pointer;
     border-bottom: 1px solid var(--border);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
   }
   .suggest-item:last-child { border-bottom: none; }
   .suggest-item:hover, .suggest-item:active { background: #1e3a5f; }
-  .results { padding: 0.75rem; position: relative; z-index: 10; background: var(--bg); min-height: 50vh; }
+  [data-theme="light"] .suggest-item:hover, [data-theme="light"] .suggest-item:active { background: #e0f2fe; }
+  .results { padding: 0.85rem; position: relative; z-index: 10; background: var(--bg); min-height: 50vh; }
   .station {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1rem;
-    margin-bottom: 0.75rem;
+    border-radius: 14px;
+    padding: 1.1rem;
+    margin-bottom: 0.85rem;
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.5rem;
+    gap: 0.6rem;
     cursor: pointer;
     transition: border-color 0.15s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
   }
   .station:hover { border-color: var(--accent); }
   .log-entry {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 0.9rem 1rem;
-    margin-bottom: 0.7rem;
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 0.8rem;
     cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
   }
   .log-entry:hover { border-color: var(--accent); }
-  .log-entry strong { font-size: 0.95rem; }
-  .log-entry .meta { margin-top: 0.3rem; line-height: 1.4; }
-  .station h3 { margin: 0 0 0.2rem 0; font-size: 1rem; }
-  .meta { color: var(--muted); font-size: 0.8rem; }
-  .total { font-size: 1.3rem; font-weight: 700; color: var(--green); text-align: right; }
-  .breakdown { font-size: 0.75rem; color: var(--muted); text-align: right; }
-  .badge { background: #1e3a5f; color: var(--accent); padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.7rem; margin-left: 0.4rem; }
-  h2 { font-size: 1.35rem; margin: 0 0 0.75rem 0; }
-  .section-heading { font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 1.25rem 0 0.5rem 0; font-weight: 600; }
-  .results-summary { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; font-size: 0.85rem; }
-  .note { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
-  .loading { text-align: center; padding: 2rem; color: var(--muted); }
-  .vehicle-picker { margin-bottom: 0.5rem; }
+  .log-entry strong { font-size: 1rem; }
+  .log-entry .meta { margin-top: 0.35rem; line-height: 1.45; }
+  .station h3 { margin: 0 0 0.25rem 0; font-size: 1.05rem; }
+  .meta { color: var(--muted); font-size: 0.85rem; }
+  .total { font-size: 1.45rem; font-weight: 700; color: var(--green); text-align: right; }
+  .breakdown { font-size: 0.8rem; color: var(--muted); text-align: right; }
+  .badge { background: #1e3a5f; color: var(--accent); padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.75rem; margin-left: 0.4rem; }
+  [data-theme="light"] .badge { background: #e0f2fe; }
+  h2 { font-size: 1.4rem; margin: 0 0 0.85rem 0; font-weight: 700; }
+  .section-heading { font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 1.35rem 0 0.55rem 0; font-weight: 600; }
+  .results-summary { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 0.7rem 1rem; margin-bottom: 0.85rem; font-size: 0.9rem; }
+  .note { font-size: 0.85rem; color: var(--muted); margin-top: 0.85rem; }
   .version-footer {
     text-align: center;
+    padding: 0.5rem;
     font-size: 0.7rem;
     color: var(--muted);
-    padding: 0.4rem;
-    border-top: 1px solid var(--border);
-    background: var(--bg);
   }
-  .small { font-size: 0.75rem; color: var(--muted); }
+  .small { font-size: 0.8rem; color: var(--muted); }
+  .empty-state { text-align: center; padding: 2rem 1rem; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -375,13 +418,21 @@
           <input id="optTank" type="number" step="1" value="50" placeholder="e.g. 50">
         </div>
       </div>
+      <div class="section-heading">Appearance</div>
+      <div>
+        <label>Theme</label>
+        <select id="optTheme">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
       <div class="section-heading">Data</div>
       <button class="primary" id="saveOpts">Save defaults</button>
-      <button class="primary" id="loadSample" style="background:#475569; margin-left:0.5rem;">Load sample diesel data</button>
+      <button class="secondary" id="loadSample">Load sample diesel data</button>
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v6.5 · overall efficiency ranking · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v6.6 · UI polish + light mode · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -451,7 +502,8 @@ function loadOptions() {
     maxTime: o.maxTime ?? 20,
     journey: o.journey || 'return',
     radius: o.radius ?? 8,
-    tank: o.tank ?? 50
+    tank: o.tank ?? 50,
+    theme: o.theme || 'dark'
   };
 }
 
@@ -464,6 +516,7 @@ function saveOptions() {
     journey: document.getElementById('optJourney').value,
     radius: parseFloat(document.getElementById('optRadius').value),
     tank: parseFloat(document.getElementById('optTank').value) || 50,
+    theme: document.getElementById('optTheme').value,
     vehicle: {
       year: document.getElementById('vehYear').value,
       make: document.getElementById('vehMake').value,
