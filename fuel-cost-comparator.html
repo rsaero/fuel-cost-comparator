@@ -48,12 +48,13 @@
     flex-direction: column;
   }
   header {
-    padding: 0.85rem 1rem;
+    padding: 0.15rem 0.75rem;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: center;
     align-items: center;
   }
+  header img { height: 42px; width: auto; }
   h1 { font-size: 1.4rem; margin: 0; font-weight: 700; }
   .tabs {
     position: fixed;
@@ -225,7 +226,7 @@
 </head>
 <body>
 <header>
-  <img id="wordmark" src="wordmark-dark.jpg" alt="Driveclever" style="height:28px; width:auto;">
+  <img id="wordmark" src="wordmark-dark.jpg" alt="Driveclever" style="height:42px; width:auto;">
 </header>
 
 <main>
@@ -488,7 +489,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v9.7 · matched wordmarks · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v9.8 · larger header wordmark · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
