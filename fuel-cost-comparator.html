@@ -1322,23 +1322,6 @@ function renderStats() {
   }
   for (const jt of Object.keys(jtWeights)) jtWeights[jt] /= totalSegs || 1;
 
-  const adjustedAvgs = {};
-  for (const key of Object.keys(fuelEffAvgs)) {
-    let weighted = 0;
-    let weightSum = 0;
-    for (const jt of Object.keys(controlled)) {
-      if (controlled[jt][key] && controlled[jt][key].length) {
-        const avg = controlled[jt][key].reduce((a,b)=>a+b,0) / controlled[jt][key].length;
-        const w = jtWeights[jt] || 0;
-        weighted += avg * w;
-        weightSum += w;
-      }
-    }
-    if (weightSum > 0) adjustedAvgs[key] = weighted / weightSum;
-  }
-  const adjustedLine = Object.keys(adjustedAvgs).length
-    ? 'Journey-adjusted: ' + Object.entries(adjustedAvgs).map(([k,v]) => k + ' ' + v.toFixed(1)).join(' · ')
-    : '';
   const fuelEff = {};
   const typeOverall = {};
   for (let i = 1; i < fulls.length; i++) {
@@ -1374,6 +1357,25 @@ function renderStats() {
   for (const [type, arr] of Object.entries(typeOverall)) {
     if (arr.length) typeOverallAvgs[type] = arr.reduce((a,b)=>a+b,0) / arr.length;
   }
+
+  // Journey-adjusted averages (after fuelEffAvgs is defined)
+  const adjustedAvgs = {};
+  for (const key of Object.keys(fuelEffAvgs)) {
+    let weighted = 0;
+    let weightSum = 0;
+    for (const jt of Object.keys(controlled)) {
+      if (controlled[jt][key] && controlled[jt][key].length) {
+        const avg = controlled[jt][key].reduce((a,b)=>a+b,0) / controlled[jt][key].length;
+        const w = jtWeights[jt] || 0;
+        weighted += avg * w;
+        weightSum += w;
+      }
+    }
+    if (weightSum > 0) adjustedAvgs[key] = weighted / weightSum;
+  }
+  const adjustedLine = Object.keys(adjustedAvgs).length
+    ? 'Journey-adjusted: ' + Object.entries(adjustedAvgs).map(([k,v]) => k + ' ' + v.toFixed(1)).join(' · ')
+    : '';
 
   el.innerHTML = `
     <div class="stat-card">
