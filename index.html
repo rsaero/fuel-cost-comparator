@@ -798,16 +798,16 @@ function withTimeout(promise, ms = 4000) {
 async function routeDistance(lat1, lon1, lat2, lon2) {
   const fallback = () => {
     const straight = haversine(lat1, lon1, lat2, lon2);
-    return { km: straight * 1.3, minutes: (straight * 1.3 / 40) * 60 };
+    return { km: straight * 1.3, minutes: (straight * 1.3 / 40) * 60, geometry: null };
   };
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=false`;
+    const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
     const res = await withTimeout(fetch(url), 4000);
     if (!res.ok) throw new Error('routing failed');
     const data = await res.json();
     const route = data.routes?.[0];
     if (!route) throw new Error('no route');
-    return { km: route.distance / 1000, minutes: route.duration / 60 };
+    return { km: route.distance / 1000, minutes: route.duration / 60, geometry: route.geometry };
   } catch (e) {
     return fallback();
   }
@@ -854,7 +854,34 @@ function clearStationMarkers() {
   stationMarkers = [];
 }
 
-function showOnMap(lat, lon, results) {
+let routeLayer = null;
+function clearRoute() {
+  if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+}
+
+function showJourneyOnMap(start, end, geometry, stations) {
+  clearStationMarkers();
+  clearRoute();
+  // Start marker (green)
+  const startIcon = L.divIcon({ className: '', html: '<div style="background:#4ade80;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>', iconSize: [16,16], iconAnchor: [8,8] });
+  const endIcon = L.divIcon({ className: '', html: '<div style="background:#ef4444;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>', iconSize: [16,16], iconAnchor: [8,8] });
+  stationMarkers.push(L.marker([start.lat, start.lon], { icon: startIcon }).addTo(map).bindPopup('Start'));
+  stationMarkers.push(L.marker([end.lat, end.lon], { icon: endIcon }).addTo(map).bindPopup('Destination'));
+  // Route line
+  if (geometry && geometry.coordinates) {
+    const latlngs = geometry.coordinates.map(c => [c[1], c[0]]);
+    routeLayer = L.polyline(latlngs, { color: '#38bdf8', weight: 4 }).addTo(map);
+    map.fitBounds(routeLayer.getBounds(), { padding: [30, 30] });
+  } else {
+    map.fitBounds([[start.lat, start.lon], [end.lat, end.lon]], { padding: [30, 30] });
+  }
+  // Station markers
+  stations.forEach((s, i) => {
+    const color = i === 0 ? '#a78bfa' : '#94a3b8';
+    const icon = L.divIcon({ className: '', html: `<div style="background:${color};width:12px;height:12px;border-radius:50%;border:2px solid white;"></div>`, iconSize: [12,12], iconAnchor: [6,6] });
+    stationMarkers.push(L.marker([s.lat, s.lon], { icon }).addTo(map).bindPopup(`<b>${s.name}</b><br>£${s.price.toFixed(3)}/L`));
+  });
+}
   map.setView([lat, lon], 13);
   userMarker.setLatLng([lat, lon]);
   clearStationMarkers();
@@ -1963,7 +1990,7 @@ async function planJourney() {
     </div>
   `).join('');
   container.innerHTML = html;
-  showOnMap(startGeo.lat, startGeo.lon, scored.filter(s => s.canReach));
+  showJourneyOnMap(startGeo, endGeo, route.geometry, scored.filter(s => s.canReach));
 }
 
 document.getElementById('calcBtn').addEventListener('click', calculate);
