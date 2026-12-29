@@ -167,7 +167,7 @@
   .suggest-item:last-child { border-bottom: none; }
   .suggest-item:hover, .suggest-item:active { background: #1e3a5f; }
   [data-theme="light"] .suggest-item:hover, [data-theme="light"] .suggest-item:active { background: #e0f2fe; }
-  .sub-tabs { display: flex; gap: 0.5rem; padding: 0.6rem 0.75rem; background: var(--card); border-bottom: 1px solid var(--border); }
+  .sub-tabs { display: flex; gap: 0.5rem; padding: 0.6rem 0.75rem; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
   .sub-tab { flex: 1; padding: 0.5rem; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
   .sub-tab.active { background: var(--accent); color: #fff; }
   .station {
@@ -468,7 +468,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v8.8 · journey map markers + click · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v8.9 · detour limit + sticky tabs + one-way time · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -958,7 +958,7 @@ async function calculate() {
     const route = await routeDistance(lat, lon, s.lat, s.lon);
     const roadKm = route.km;
     const tripKm = isReturn ? roadKm * 2 : roadKm;
-    const tripMinutes = isReturn ? route.minutes * 2 : route.minutes;
+    const tripMinutes = route.minutes;
     if (tripMinutes > maxTime) continue;
 
     const energyUsed = (tripKm / 100) * efficiency;
@@ -1966,6 +1966,7 @@ async function planJourney() {
   if (!startGeo || !endGeo) { alert('Enter start and destination as lat, lon or UK postcode'); return; }
   const fuelNow = parseFloat(document.getElementById('journeyFuel').value) || 0;
   const tank = parseFloat(document.getElementById('journeyTank').value) || 50;
+  const maxDetourMin = parseFloat(document.getElementById('journeyMaxDetour').value) || 10;
   const opts = loadOptions();
   let efficiency = parseFloat(document.getElementById('efficiency').value);
   if (opts.unit === 'mpg') efficiency = efficiencyToL100(efficiency, 'mpg');
@@ -2010,7 +2011,8 @@ async function planJourney() {
   for (const s of stations) {
     const toStation = await routeDistance(startGeo.lat, startGeo.lon, s.lat, s.lon);
     const fromStation = await routeDistance(s.lat, s.lon, endGeo.lat, endGeo.lon);
-    const detourKm = Math.max(0, (toStation.km + fromStation.km) - route.km);
+    const detourMin = (detourKm / 40) * 60;
+    if (detourMin > maxDetourMin) continue;
     const detourLitres = (detourKm / 100) * efficiency;
     const detourCost = detourLitres * s.price;
     const fillCost = litresToFill * s.price;
