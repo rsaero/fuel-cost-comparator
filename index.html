@@ -472,7 +472,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v9.0 · time inputs fixed · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v9.1 · fix journey detourKm · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -2015,6 +2015,7 @@ async function planJourney() {
   for (const s of stations) {
     const toStation = await routeDistance(startGeo.lat, startGeo.lon, s.lat, s.lon);
     const fromStation = await routeDistance(s.lat, s.lon, endGeo.lat, endGeo.lon);
+    const detourKm = Math.max(0, (toStation.km + fromStation.km) - route.km);
     const detourMin = (detourKm / 40) * 60;
     if (detourMin > maxDetourMin) continue;
     const detourLitres = (detourKm / 100) * efficiency;
