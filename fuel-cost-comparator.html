@@ -882,9 +882,11 @@ function showJourneyOnMap(start, end, geometry, stations) {
     stationMarkers.push(L.marker([s.lat, s.lon], { icon }).addTo(map).bindPopup(`<b>${s.name}</b><br>£${s.price.toFixed(3)}/L`));
   });
 }
+function showOnMap(lat, lon, results) {
   map.setView([lat, lon], 13);
   userMarker.setLatLng([lat, lon]);
   clearStationMarkers();
+  clearRoute();
   results.forEach((r, i) => {
     const color = i === 0 ? '#4ade80' : i < 3 ? '#38bdf8' : '#94a3b8';
     const icon = L.divIcon({
