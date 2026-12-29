@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.6 · fuel-type efficiency chart · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.8 · fuel type overall + brand bars · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1288,8 +1288,9 @@ function renderStats() {
     tempNote = 'Temperature data present. Need segments in at least two bands for a comparison.';
   }
 
-  // Efficiency by fuel type + brand (from full-to-full segments)
+  // Efficiency by fuel type + brand, plus overall per type
   const fuelEff = {};
+  const typeOverall = {};
   for (let i = 1; i < fulls.length; i++) {
     const prev = fulls[i-1];
     const curr = fulls[i];
@@ -1306,14 +1307,22 @@ function renderStats() {
     });
     const totalFuel = Object.values(byKey).reduce((a,b)=>a+b, 0);
     if (totalFuel <= 0) continue;
-    const dominant = Object.entries(byKey).sort((a,b) => b[1] - a[1])[0][0];
     const mpg = dist / (totalFuel / 4.546);
-    if (!fuelEff[dominant]) fuelEff[dominant] = [];
-    fuelEff[dominant].push(mpg);
+    // Overall for the dominant fuel type
+    const dominantKey = Object.entries(byKey).sort((a,b) => b[1] - a[1])[0][0];
+    const dominantType = dominantKey.split(' · ')[0];
+    if (!typeOverall[dominantType]) typeOverall[dominantType] = [];
+    typeOverall[dominantType].push(mpg);
+    if (!fuelEff[dominantKey]) fuelEff[dominantKey] = [];
+    fuelEff[dominantKey].push(mpg);
   }
   const fuelEffAvgs = {};
   for (const [key, arr] of Object.entries(fuelEff)) {
     if (arr.length) fuelEffAvgs[key] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
+  const typeOverallAvgs = {};
+  for (const [type, arr] of Object.entries(typeOverall)) {
+    if (arr.length) typeOverallAvgs[type] = arr.reduce((a,b)=>a+b,0) / arr.length;
   }
 
   el.innerHTML = `
@@ -1345,8 +1354,9 @@ function renderStats() {
       <div style="height:140px; position:relative; margin-top:0.4rem;">
         <canvas id="trendChart"></canvas>
       </div>
-      <div style="margin-top:0.4rem;">Efficiency by fuel type</div>
-      <div style="height:140px; position:relative; margin-top:0.4rem;">
+      <div style="margin-top:0.4rem;">Efficiency by fuel type & brand</div>
+      <div class="small" style="margin-top:0.2rem;">${Object.keys(typeOverallAvgs).map(t => '<strong>' + t + ' overall: ' + typeOverallAvgs[t].toFixed(1) + ' MPG</strong>').join(' · ') || ''}</div>
+      <div style="height:160px; position:relative; margin-top:0.4rem;">
         <canvas id="fuelChart"></canvas>
       </div>
       <div class="small" id="fuelTypeStatsLine">${Object.keys(fuelEffAvgs).length ? Object.entries(fuelEffAvgs).map(([t,a]) => t + ': ' + a.toFixed(1) + ' MPG').join(' · ') : 'No fuel-type efficiency data yet.'}</div>
@@ -1413,7 +1423,7 @@ function renderStats() {
   if (window._fuelChart) window._fuelChart.destroy();
   const fCtx = document.getElementById('fuelChart');
   if (fCtx && Object.keys(fuelEffAvgs).length) {
-    const types = Object.keys(fuelEffAvgs);
+    const types = Object.keys(fuelEffAvgs).sort();
     window._fuelChart = new Chart(fCtx, {
       type: 'bar',
       data: {
