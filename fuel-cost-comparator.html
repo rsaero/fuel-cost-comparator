@@ -1256,9 +1256,9 @@ function renderStats() {
     }
   }
 
-  // Temperature bands: Cold <5, Cool 5-15, Mild 15-25, Warm >25
+  // Temperature bands: Cold <5, Cool 5-15, Mild 15-25, Warm 25-30, Hot >30
   let tempNote = '';
-  const tempBands = { cold: [], cool: [], mild: [], warm: [] };
+  const tempBands = { cold: [], cool: [], mild: [], warm: [], hot: [] };
   const fullsForTemp = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
   for (let i = 1; i < fullsForTemp.length; i++) {
     const prev = fullsForTemp[i-1];
@@ -1273,9 +1273,10 @@ function renderStats() {
     if (t < 5) tempBands.cold.push(mpg);
     else if (t < 15) tempBands.cool.push(mpg);
     else if (t <= 25) tempBands.mild.push(mpg);
-    else tempBands.warm.push(mpg);
+    else if (t <= 30) tempBands.warm.push(mpg);
+    else tempBands.hot.push(mpg);
   }
-  const bandLabels = { cold: 'Cold (<5°C)', cool: 'Cool (5–15°C)', mild: 'Mild (15–25°C)', warm: 'Warm (>25°C)' };
+  const bandLabels = { cold: 'Cold (<5°C)', cool: 'Cool (5–15°C)', mild: 'Mild (15–25°C)', warm: 'Warm (25–30°C)', hot: 'Hot (>30°C)' };
   const bandAvgs = {};
   for (const [k, arr] of Object.entries(tempBands)) {
     if (arr.length) bandAvgs[k] = arr.reduce((a,b)=>a+b,0) / arr.length;
