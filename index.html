@@ -1449,11 +1449,15 @@ function renderStats() {
     : '';
 
   el.innerHTML = `
-    <div class="stat-card">
-      <h3>Recent-weighted efficiency</h3>
-      <div class="value">${realEfficiency}</div>
-      <div class="small">Total history: ${overallEfficiency}</div>
-      <div class="small">${segments.length ? segments.length + ' full-tank segments' : ''}</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+      <div class="stat-card" style="margin-bottom:0;">
+        <h3>Total Average Efficiency</h3>
+        <div class="value">${overallEfficiency}</div>
+      </div>
+      <div class="stat-card" style="margin-bottom:0;">
+        <h3>Recent Average Efficiency</h3>
+        <div class="value">${realEfficiency}</div>
+      </div>
     </div>
     <div class="stat-card">
       <h3>Estimated ranges</h3>
