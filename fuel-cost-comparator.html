@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.3 · fix stats script error · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.4 · period avg temp + 4-band chart · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1066,14 +1066,34 @@ async function saveLog() {
   if (lat != null && lon != null) {
     log.lat = lat;
     log.lon = lon;
-    try {
-      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`;
-      const wRes = await fetch(weatherUrl);
-      if (wRes.ok) {
-        const wData = await wRes.json();
-        log.temp = wData.current?.temperature_2m ?? null;
-      }
-    } catch (e) { /* silent */ }
+    // Period average temperature since previous fill (Open-Meteo historical daily means)
+    const prevLogs = getLogs().filter(l => l.date && new Date(l.date) < new Date(log.date));
+    const prev = prevLogs.length ? prevLogs.sort((a,b) => new Date(b.date) - new Date(a.date))[0] : null;
+    let periodTemp = null;
+    if (prev && prev.date) {
+      try {
+        const start = prev.date.slice(0, 10);
+        const end = log.date.slice(0, 10);
+        const histUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${end}&daily=temperature_2m_mean&timezone=auto`;
+        const hRes = await fetch(histUrl);
+        if (hRes.ok) {
+          const hData = await hRes.json();
+          const means = (hData.daily?.temperature_2m_mean || []).filter(t => t != null);
+          if (means.length) periodTemp = means.reduce((a,b) => a+b, 0) / means.length;
+        }
+      } catch (e) { /* fall through */ }
+    }
+    if (periodTemp == null) {
+      try {
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`;
+        const wRes = await fetch(weatherUrl);
+        if (wRes.ok) {
+          const wData = await wRes.json();
+          periodTemp = wData.current?.temperature_2m ?? null;
+        }
+      } catch (e) { /* silent */ }
+    }
+    log.temp = periodTemp;
   }
 
   const logs = getLogs();
@@ -1236,10 +1256,9 @@ function renderStats() {
     }
   }
 
-  // Temperature vs efficiency — compare average MPG of cold vs mild segments
+  // Temperature bands: Cold <5, Cool 5-15, Mild 15-25, Warm >25
   let tempNote = '';
-  const coldSegs = [];
-  const mildSegs = [];
+  const tempBands = { cold: [], cool: [], mild: [], warm: [] };
   const fullsForTemp = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
   for (let i = 1; i < fullsForTemp.length; i++) {
     const prev = fullsForTemp[i-1];
@@ -1250,17 +1269,22 @@ function renderStats() {
       .reduce((s,l) => s + (l.qty||0), 0);
     if (dist <= 0 || fuel <= 0 || curr.temp == null) continue;
     const mpg = dist / (fuel / 4.546);
-    if (curr.temp < 10) coldSegs.push(mpg);
-    else mildSegs.push(mpg);
+    const t = curr.temp;
+    if (t < 5) tempBands.cold.push(mpg);
+    else if (t < 15) tempBands.cool.push(mpg);
+    else if (t <= 25) tempBands.mild.push(mpg);
+    else tempBands.warm.push(mpg);
   }
-  if (coldSegs.length >= 2 && mildSegs.length >= 2) {
-    const coldAvg = coldSegs.reduce((a,b)=>a+b,0) / coldSegs.length;
-    const mildAvg = mildSegs.reduce((a,b)=>a+b,0) / mildSegs.length;
-    const diff = ((coldAvg - mildAvg) / mildAvg * 100).toFixed(0);
-    const colder = coldAvg < mildAvg ? 'lower' : 'higher';
-    tempNote = `Cold conditions (<10°C): ${coldAvg.toFixed(1)} MPG avg (${coldSegs.length} segments). Mild (≥10°C): ${mildAvg.toFixed(1)} MPG avg (${mildSegs.length} segments). Cold is about ${Math.abs(diff)}% ${colder}.`;
-  } else if (coldSegs.length || mildSegs.length) {
-    tempNote = `Temperature data present (${coldSegs.length} cold, ${mildSegs.length} mild segments). Need at least 2 of each for a comparison.`;
+  const bandLabels = { cold: 'Cold (<5°C)', cool: 'Cool (5–15°C)', mild: 'Mild (15–25°C)', warm: 'Warm (>25°C)' };
+  const bandAvgs = {};
+  for (const [k, arr] of Object.entries(tempBands)) {
+    if (arr.length) bandAvgs[k] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
+  const bandCount = Object.keys(bandAvgs).length;
+  if (bandCount >= 2) {
+    tempNote = Object.entries(bandAvgs).map(([k, avg]) => `${bandLabels[k]}: ${avg.toFixed(1)} MPG (${tempBands[k].length})`).join(' · ');
+  } else if (bandCount === 1) {
+    tempNote = 'Temperature data present. Need segments in at least two bands for a comparison.';
   }
 
   // Per fuel type summary
@@ -1308,7 +1332,11 @@ function renderStats() {
       <div style="margin-top:0.4rem;">By fuel type:</div>
       <div class="small" id="fuelTypeStatsLine">${fuelTypeLine}</div>
     </div>
-    ${tempNote ? '<div class="small" style="margin-top:0.5rem;">' + tempNote + '</div>' : ''}
+      <div style="margin-top:0.8rem;">Efficiency by temperature</div>
+      <div style="height:140px; position:relative; margin-top:0.4rem;">
+        <canvas id="tempChart"></canvas>
+      </div>
+      <div class="small" style="margin-top:0.3rem;">${tempNote || 'No temperature comparison yet.'}</div>
     <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
   `;
 
@@ -1344,6 +1372,21 @@ function renderStats() {
         datasets: [{ label: opts.unit === 'mpg' ? 'MPG' : 'l/100km', data: recent.map(s => opts.unit === 'mpg' ? s.mpg : (282.481 / s.mpg)), borderColor: '#22d3ee', tension: 0.3, pointRadius: 3 }]
       },
       options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // Temperature band chart
+  if (window._tempChart) window._tempChart.destroy();
+  const tempCtx = document.getElementById('tempChart');
+  if (tempCtx && bandCount >= 1) {
+    const keys = ['cold','cool','mild','warm'].filter(k => bandAvgs[k]);
+    window._tempChart = new Chart(tempCtx, {
+      type: 'bar',
+      data: {
+        labels: keys.map(k => bandLabels[k]),
+        datasets: [{ label: 'MPG', data: keys.map(k => bandAvgs[k]), backgroundColor: ['#60a5fa','#38bdf8','#4ade80','#fbbf24'] }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
     });
   }
 }
