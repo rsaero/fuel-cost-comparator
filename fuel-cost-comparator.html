@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#38bdf8">
-<title>Fuel & Charge Cost Comparator</title>
+<meta name="theme-color" content="#0D7377">
+<title>Driveclever</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -12,24 +15,28 @@
   :root {
     --bg: #0f172a;
     --card: #1e293b;
-    --accent: #38bdf8;
-    --green: #4ade80;
+    --accent: #0D7377;
+    --accent-light: #14919B;
+    --amber: #F5A623;
+    --green: #2E7D32;
     --text: #e2e8f0;
     --muted: #94a3b8;
     --border: #334155;
   }
   [data-theme="light"] {
-    --bg: #f8fafc;
+    --bg: #F8F9FA;
     --card: #ffffff;
-    --accent: #0284c7;
-    --green: #16a34a;
-    --text: #0f172a;
+    --accent: #0D7377;
+    --accent-light: #14919B;
+    --amber: #F5A623;
+    --green: #2E7D32;
+    --text: #1A1A1A;
     --muted: #64748b;
-    --border: #e2e8f0;
+    --border: #E8ECEF;
   }
   * { box-sizing: border-box; }
   body {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 16px;
     line-height: 1.45;
     background: var(--bg);
@@ -112,7 +119,7 @@
   input:focus, select:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    box-shadow: 0 0 0 3px rgba(13, 115, 119, 0.2);
   }
   button.primary {
     background: var(--accent);
@@ -137,7 +144,7 @@
     cursor: pointer;
     min-height: 44px;
   }
-  button.secondary:active { background: rgba(56, 189, 248, 0.1); }
+  button.secondary:active { background: rgba(13, 115, 119, 0.1); }
   .stat-card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -218,7 +225,7 @@
 </head>
 <body>
 <header>
-  <h1>Net Cost Comparator</h1>
+  <h1>Driveclever</h1>
 </header>
 
 <main>
@@ -481,7 +488,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v9.3 · vehicle type dropdown fixed · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v9.4 · Driveclever branding · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -876,14 +883,14 @@ function showJourneyOnMap(start, end, geometry, stations) {
   clearStationMarkers();
   clearRoute();
   // Start marker (green)
-  const startIcon = L.divIcon({ className: '', html: '<div style="background:#4ade80;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>', iconSize: [16,16], iconAnchor: [8,8] });
+  const startIcon = L.divIcon({ className: '', html: '<div style="background:#2E7D32;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>', iconSize: [16,16], iconAnchor: [8,8] });
   const endIcon = L.divIcon({ className: '', html: '<div style="background:#ef4444;width:16px;height:16px;border-radius:50%;border:2px solid white;"></div>', iconSize: [16,16], iconAnchor: [8,8] });
   stationMarkers.push(L.marker([start.lat, start.lon], { icon: startIcon }).addTo(map).bindPopup('Start'));
   stationMarkers.push(L.marker([end.lat, end.lon], { icon: endIcon }).addTo(map).bindPopup('Destination'));
   // Route line
   if (geometry && geometry.coordinates) {
     const latlngs = geometry.coordinates.map(c => [c[1], c[0]]);
-    routeLayer = L.polyline(latlngs, { color: '#38bdf8', weight: 4 }).addTo(map);
+    routeLayer = L.polyline(latlngs, { color: '#0D7377', weight: 4 }).addTo(map);
     map.fitBounds(routeLayer.getBounds(), { padding: [30, 30] });
   } else {
     map.fitBounds([[start.lat, start.lon], [end.lat, end.lon]], { padding: [30, 30] });
@@ -901,7 +908,7 @@ function showOnMap(lat, lon, results) {
   clearStationMarkers();
   clearRoute();
   results.forEach((r, i) => {
-    const color = i === 0 ? '#4ade80' : i < 3 ? '#38bdf8' : '#94a3b8';
+    const color = i === 0 ? '#2E7D32' : i < 3 ? '#0D7377' : '#94a3b8';
     const icon = L.divIcon({
       className: '',
       html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;"></div>`,
@@ -1752,7 +1759,7 @@ function renderStats() {
       type: 'bar',
       data: {
         labels: keys.map(k => bandLabels[k]),
-        datasets: [{ label: 'MPG', data: keys.map(k => bandAvgs[k]), backgroundColor: ['#60a5fa','#38bdf8','#4ade80','#fbbf24'] }]
+        datasets: [{ label: 'MPG', data: keys.map(k => bandAvgs[k]), backgroundColor: ['#0D7377','#14919B','#2E7D32','#F5A623'] }]
       },
       options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
     });
@@ -1770,7 +1777,7 @@ function renderStats() {
       type: 'line',
       data: {
         labels: segments.map((_, i) => (i + 1).toString()),
-        datasets: [{ label: '£/mile', data: costPerMileValues, borderColor: '#4ade80', tension: 0.3, pointRadius: 2 }]
+        datasets: [{ label: '£/mile', data: costPerMileValues, borderColor: '#2E7D32', tension: 0.3, pointRadius: 2 }]
       },
       options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } }, responsive: true, maintainAspectRatio: false }
     });
