@@ -1989,11 +1989,11 @@ async function planJourney() {
   }
   const stations = allStations;
 
-  // Score stations: fill cost + detour cost
+  // Score all stations, then take the best 20 by total cost
   const litresToFill = Math.max(0, tank - fuelNow);
   const rangeKm = (fuelNow / efficiency) * 100;
   const scored = [];
-  for (const s of stations.slice(0, 20)) {
+  for (const s of stations) {
     const toStation = await routeDistance(startGeo.lat, startGeo.lon, s.lat, s.lon);
     const fromStation = await routeDistance(s.lat, s.lon, endGeo.lat, endGeo.lon);
     const detourKm = Math.max(0, (toStation.km + fromStation.km) - route.km);
@@ -2003,25 +2003,37 @@ async function planJourney() {
     const totalCost = fillCost + detourCost;
     const canReach = toStation.km <= rangeKm;
     const ageHours = s.priceUpdated ? (Date.now() - new Date(s.priceUpdated).getTime()) / 3600000 : null;
-    scored.push({ ...s, detourKm, detourCost, fillCost, totalCost, canReach, ageHours, litresToFill });
+    scored.push({ ...s, detourKm, detourCost, fillCost, totalCost, canReach, ageHours, toKm: toStation.km });
   }
   scored.sort((a, b) => a.totalCost - b.totalCost);
+  const top = scored.slice(0, 20);
 
   const container = document.getElementById('results');
-  if (!scored.length) { container.innerHTML = '<div class="loading">No stations found along route.</div>'; return; }
+  if (!top.length) { container.innerHTML = '<div class="loading">No stations found along route.</div>'; return; }
   let html = `<div class="results-summary">Route: ${route.km.toFixed(0)} km · ${Math.round(route.minutes)} min · Fill: ${litresToFill.toFixed(0)} L · Range: ~${rangeKm.toFixed(0)} km</div>`;
-  html += scored.map((s, i) => `
-    <div class="station ${s.canReach ? '' : 'muted'}">
-      <div style="display:flex; justify-content:space-between;">
-        <strong>${s.name}</strong>
-        <span style="color:var(--green); font-weight:700;">£${s.totalCost.toFixed(2)}</span>
+  html += top.map(s => {
+    let ageLabel = '';
+    if (s.ageHours != null && s.ageHours >= 0.05) {
+      const h = s.ageHours < 24 ? Math.round(s.ageHours) + 'h' : Math.round(s.ageHours / 24) + 'd';
+      ageLabel = s.ageHours > 96 ? ` · <span style="color:#f87171;">price ${h} old</span>`
+               : s.ageHours > 48 ? ` · <span style="color:#fbbf24;">price ${h} old</span>`
+               : ` · price ${h} old`;
+    }
+    return `
+    <div class="station" data-lat="${s.lat}" data-lon="${s.lon}">
+      <div>
+        <h3>${s.name} <span class="badge">${s.brand || ''}</span></h3>
+        <div class="meta">Detour ${s.detourKm.toFixed(1)} km · £${s.price.toFixed(3)}/L${ageLabel}</div>
+        <div class="meta">${s.canReach ? 'Reachable' : 'Out of range'} · ${s.toKm.toFixed(0)} km from start</div>
       </div>
-      <div class="small">${s.brand || ''} · £${s.price.toFixed(3)}/L · Fill £${s.fillCost.toFixed(2)} + detour £${s.detourCost.toFixed(2)}</div>
-      <div class="small">Detour: ${s.detourKm.toFixed(1)} km · ${s.canReach ? 'Reachable' : 'Out of range'} ${s.ageHours != null ? '· Price ' + Math.round(s.ageHours) + 'h old' : ''}</div>
-    </div>
-  `).join('');
+      <div>
+        <div class="total">£${s.totalCost.toFixed(2)}</div>
+        <div class="breakdown">Fill £${s.fillCost.toFixed(2)}<br>Detour £${s.detourCost.toFixed(2)}</div>
+      </div>
+    </div>`;
+  }).join('');
   container.innerHTML = html;
-  showJourneyOnMap(startGeo, endGeo, route.geometry, scored.filter(s => s.canReach).slice(0, 10));
+  showJourneyOnMap(startGeo, endGeo, route.geometry, top.filter(s => s.canReach).slice(0, 10));
 }
 
 document.getElementById('calcBtn').addEventListener('click', calculate);
