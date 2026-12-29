@@ -426,6 +426,10 @@
           <option value="light">Light</option>
         </select>
       </div>
+      <div class="section-heading">Backup</div>
+      <button class="secondary" id="exportData">Export data</button>
+      <button class="secondary" id="importData">Import data</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
       <div class="section-heading">Data</div>
       <button class="primary" id="saveOpts">Save defaults</button>
       <button class="secondary" id="loadSample">Load sample diesel data</button>
@@ -1705,7 +1709,45 @@ document.getElementById('vehicleType').addEventListener('change', () => {
   saveOptions();
 });
 document.getElementById('calcBtn').addEventListener('click', calculate);
-document.getElementById('saveOpts').addEventListener('click', saveOptions);
+function exportData() {
+  const data = {
+    logs: getLogs(),
+    options: JSON.parse(localStorage.getItem('fuelOpts') || '{}'),
+    exported: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fuel-cost-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importData(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (data.logs && Array.isArray(data.logs)) {
+        localStorage.setItem('fuelLogs', JSON.stringify(data.logs));
+      }
+      if (data.options) {
+        localStorage.setItem('fuelOpts', JSON.stringify(data.options));
+      }
+      alert('Import complete. Reloading…');
+      location.reload();
+    } catch (e) {
+      alert('Could not read backup file.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+document.getElementById('exportData').addEventListener('click', exportData);
+document.getElementById('importData').addEventListener('click', () => document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change', e => {
+  if (e.target.files[0]) importData(e.target.files[0]);
+});
 document.getElementById('loadSample')?.addEventListener('click', async () => {
   if (!confirm('Replace current logs with sample UK diesel data?')) return;
   try {
