@@ -225,7 +225,7 @@
 </head>
 <body>
 <header>
-  <img src="wordmark.jpg" alt="Driveclever" style="height:36px; width:auto;">
+  <img id="wordmark" src="wordmark-dark.jpg" alt="Driveclever" style="height:28px; width:auto;">
 </header>
 
 <main>
@@ -614,6 +614,8 @@ function applyOptionsToForm() {
   document.getElementById('optTank').value = o.tank;
   document.getElementById('optTheme').value = o.theme || 'dark';
   document.documentElement.setAttribute('data-theme', o.theme || 'dark');
+  const wm = document.getElementById('wordmark');
+  if (wm) wm.src = (o.theme || 'dark') === 'light' ? 'wordmark-light.jpg' : 'wordmark-dark.jpg';
 
   document.getElementById('efficiency').value = o.efficiency;
   document.getElementById('quantity').value = o.quantity;
@@ -2117,6 +2119,8 @@ function importData(file) {
 
 document.getElementById('optTheme').addEventListener('change', e => {
   document.documentElement.setAttribute('data-theme', e.target.value);
+  const wm = document.getElementById('wordmark');
+  if (wm) wm.src = e.target.value === 'light' ? 'wordmark-light.jpg' : 'wordmark-dark.jpg';
 });
 document.getElementById('importData').addEventListener('click', () => document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change', e => {
