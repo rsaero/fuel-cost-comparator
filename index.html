@@ -538,6 +538,8 @@ function applyOptionsToForm() {
   document.getElementById('optJourney').value = o.journey;
   document.getElementById('optRadius').value = o.radius;
   document.getElementById('optTank').value = o.tank;
+  document.getElementById('optTheme').value = o.theme || 'dark';
+  document.documentElement.setAttribute('data-theme', o.theme || 'dark');
 
   document.getElementById('efficiency').value = o.efficiency;
   document.getElementById('quantity').value = o.quantity;
