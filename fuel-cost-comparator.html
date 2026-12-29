@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.4 · period avg temp + 4-band chart · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.6 · fuel-type efficiency chart · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1288,18 +1288,32 @@ function renderStats() {
     tempNote = 'Temperature data present. Need segments in at least two bands for a comparison.';
   }
 
-  // Per fuel type summary
-  const byFuel = {};
-  fuelLogs.filter(l => l.fuelType && l.full).forEach(l => {
-    if (!byFuel[l.fuelType]) byFuel[l.fuelType] = { count: 0, price: 0, qty: 0 };
-    byFuel[l.fuelType].count++;
-    byFuel[l.fuelType].price += l.price || 0;
-    byFuel[l.fuelType].qty += l.qty || 0;
-  });
-  const fuelTypeLine = Object.entries(byFuel).map(([type, d]) => {
-    const avg = d.qty > 0 ? (d.price / d.qty).toFixed(3) : '—';
-    return type + ' (' + d.count + ', avg £' + avg + '/L)';
-  }).join(' · ') || '—';
+  // Efficiency by fuel type (from full-to-full segments)
+  const fuelEff = {};
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    if (dist <= 0) continue;
+    const segFuel = fuelLogs.filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo);
+    const byType = {};
+    segFuel.forEach(l => {
+      if (!l.fuelType || !l.qty) return;
+      if (!byType[l.fuelType]) byType[l.fuelType] = 0;
+      byType[l.fuelType] += l.qty;
+    });
+    const totalFuel = Object.values(byType).reduce((a,b)=>a+b, 0);
+    if (totalFuel <= 0) continue;
+    // Attribute segment efficiency to the dominant fuel type
+    const dominant = Object.entries(byType).sort((a,b) => b[1] - a[1])[0][0];
+    const mpg = dist / (totalFuel / 4.546);
+    if (!fuelEff[dominant]) fuelEff[dominant] = [];
+    fuelEff[dominant].push(mpg);
+  }
+  const fuelEffAvgs = {};
+  for (const [type, arr] of Object.entries(fuelEff)) {
+    if (arr.length) fuelEffAvgs[type] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  }
 
   el.innerHTML = `
     <div class="stat-card">
@@ -1330,8 +1344,11 @@ function renderStats() {
       <div style="height:140px; position:relative; margin-top:0.4rem;">
         <canvas id="trendChart"></canvas>
       </div>
-      <div style="margin-top:0.4rem;">By fuel type:</div>
-      <div class="small" id="fuelTypeStatsLine">${fuelTypeLine}</div>
+      <div style="margin-top:0.4rem;">Efficiency by fuel type</div>
+      <div style="height:140px; position:relative; margin-top:0.4rem;">
+        <canvas id="fuelChart"></canvas>
+      </div>
+      <div class="small" id="fuelTypeStatsLine">${Object.keys(fuelEffAvgs).length ? Object.entries(fuelEffAvgs).map(([t,a]) => t + ': ' + a.toFixed(1) + ' MPG').join(' · ') : 'No fuel-type efficiency data yet.'}</div>
     </div>
       <div style="margin-top:0.8rem;">Efficiency by temperature</div>
       <div style="height:140px; position:relative; margin-top:0.4rem;">
@@ -1386,6 +1403,21 @@ function renderStats() {
       data: {
         labels: keys.map(k => bandLabels[k]),
         datasets: [{ label: 'MPG', data: keys.map(k => bandAvgs[k]), backgroundColor: ['#60a5fa','#38bdf8','#4ade80','#fbbf24'] }]
+      },
+      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // Fuel type efficiency chart
+  if (window._fuelChart) window._fuelChart.destroy();
+  const fCtx = document.getElementById('fuelChart');
+  if (fCtx && Object.keys(fuelEffAvgs).length) {
+    const types = Object.keys(fuelEffAvgs);
+    window._fuelChart = new Chart(fCtx, {
+      type: 'bar',
+      data: {
+        labels: types,
+        datasets: [{ label: 'MPG', data: types.map(t => fuelEffAvgs[t]), backgroundColor: '#a78bfa' }]
       },
       options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } }, responsive: true, maintainAspectRatio: false }
     });
