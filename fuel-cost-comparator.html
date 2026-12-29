@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.0 · Find nearest station button · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.1 · rank by price only · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -852,14 +852,8 @@ async function calculate() {
     return null;
   }
 
-  // Soft penalty for stale prices (prefer fresher when costs are close)
-  results.forEach(r => {
-    const age = stationAgeHours(r);
-    r.ageHours = age;
-    r.stalePenalty = (age != null && age > 12) ? (age - 12) * 0.15 : 0;
-    r.sortCost = r.totalCost + r.stalePenalty;
-  });
-  results.sort((a, b) => a.sortCost - b.sortCost);
+  results.forEach(r => { r.ageHours = stationAgeHours(r); });
+  results.sort((a, b) => a.price - b.price);
 
   showOnMap(lat, lon, results);
 
