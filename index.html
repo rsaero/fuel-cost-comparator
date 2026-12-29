@@ -466,7 +466,10 @@
 // Use the selected fill-up type (or vehicle type if not hybrid) to decide whether to suggest
 // a fuel station or a charging station.
 //
-// MULTI-VEHICLE NOTE:
+// NATIVE APP NOTE:
+// When porting to native (iOS/Android), add automated backup to the app's
+// private documents folder on every change, plus optional background sync
+// to iCloud Drive or Google Drive. Keep the same JSON export/import format.
 // When moving to multiple vehicles, reconfigure the app so vehicle selection and adding
 // new vehicles happen on a dedicated configuration screen, not inside the Options tab.
 //
