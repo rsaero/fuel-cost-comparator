@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fuelcost-v2';
+const CACHE_NAME = 'fuelcost-v3';
 const ASSETS = [
   './fuel-cost-comparator.html',
   './manifest.json',
