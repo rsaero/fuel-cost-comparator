@@ -466,7 +466,15 @@
 // Use the selected fill-up type (or vehicle type if not hybrid) to decide whether to suggest
 // a fuel station or a charging station.
 //
-// NATIVE APP NOTE:
+// MANUFACTURER API NOTE:
+// Connected-car data is available mainly via aggregators (Smartcar, High Mobility,
+// AnyCarAPI, Echoes) rather than direct OEM APIs. Aggregators normalise odometer,
+// fuel/SoC, trips and location across brands with user OAuth consent.
+// Direct OEM platforms (BMW CarData, VW Group, Mercedes Fleet, FordConnect, Kia)
+// exist but are partner/fleet-oriented and rate-limited.
+// Practical path: aggregator integration in Stage 2/3 for auto-fill of logs.
+// OBD Bluetooth dongle remains an optional high-accuracy add-on.
+// Precise per-journey fuel burned is not consistently available from OEMs.
 // When porting to native (iOS/Android), add automated backup to the app's
 // private documents folder on every change, plus optional background sync
 // to iCloud Drive or Google Drive. Keep the same JSON export/import format.
