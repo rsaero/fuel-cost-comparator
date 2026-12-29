@@ -380,7 +380,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.8 · age thresholds 48h/96h, no weighting · 23 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v4.9 · nearest station suggest on Log · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -967,6 +967,37 @@ function updateStationSuggestions() {
   };
 }
 
+async function suggestNearestStation() {
+  const note = document.getElementById('stationSuggestNote');
+  if (!navigator.geolocation) return;
+  note.textContent = 'Looking for nearest station…';
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    const vType = document.getElementById('vehicleType').value;
+    const energyType = document.getElementById('logEnergyType')?.value || 'fuel';
+    const isCharge = vType === 'ev' || (vType === 'hybrid' && energyType === 'charge');
+    // For now use fuel stations for non-charge; EV charge search is future work
+    const fuelCode = isCharge ? 'E10' : 'E10'; // placeholder — charge search later
+    const stations = await fetchStations(lat, lon, 5, fuelCode);
+    if (!stations || !stations.length) {
+      note.textContent = 'No nearby stations found.';
+      return;
+    }
+    // Nearest by straight-line
+    stations.sort((a, b) => haversine(lat, lon, a.lat, a.lon) - haversine(lat, lon, b.lat, b.lon));
+    const nearest = stations[0];
+    const dist = haversine(lat, lon, nearest.lat, nearest.lon).toFixed(1);
+    note.innerHTML = `Nearest: <strong>${nearest.name}</strong> (${dist} km) <button type="button" id="useNearest" class="primary" style="padding:0.25rem 0.6rem; min-height:auto; margin-left:0.4rem; font-size:0.8rem;">Use</button>`;
+    document.getElementById('useNearest').onclick = () => {
+      document.getElementById('logLoc').value = nearest.name;
+      document.getElementById('logBrand').value = nearest.brand || '';
+    };
+  }, () => {
+    note.textContent = 'Location unavailable — enter station manually.';
+  }, { enableHighAccuracy: true, timeout: 8000 });
+}
+
 function prepareLogForm() {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -978,6 +1009,7 @@ function prepareLogForm() {
   document.getElementById('logTypeRow').style.display = isHybrid ? 'block' : 'none';
   updateLogLabels();
   updateStationSuggestions();
+  suggestNearestStation();
 }
 
 function updateLogLabels() {
