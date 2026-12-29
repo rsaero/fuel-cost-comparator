@@ -1453,6 +1453,7 @@ function renderStats() {
       <h3>Recent-weighted efficiency</h3>
       <div class="value">${realEfficiency}</div>
       <div class="small">Total history: ${overallEfficiency}</div>
+      <div class="small">${segments.length ? segments.length + ' full-tank segments' : ''}</div>
     </div>
     <div class="stat-card">
       <h3>Estimated ranges</h3>
@@ -1460,38 +1461,81 @@ function renderStats() {
       <div>Current: <strong>${currentRange}</strong></div>
     </div>
     <div class="stat-card">
-      <h3>Cost</h3>
-      <div>Total spent: <strong>£${totalSpent.toFixed(2)}</strong></div>
-      <div class="small">Fuel £${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)} · Electricity £${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</div>
-      <div style="margin-top:0.4rem;">Avg price: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
-      <div>Cost per mile: <strong>${costPerMile}</strong></div>
+      <h3>Cost per mile</h3>
+      <div class="value">${costPerMile}</div>
+      <div class="small">Total spent: £${totalSpent.toFixed(2)}</div>
     </div>
+    <div class="section-heading">Cost details</div>
     <div class="stat-card">
-      <h3>Usage</h3>
-      <div>Distance since last full: ${distSinceLast}</div>
-      <div style="margin-top:0.6rem;">Efficiency by journey type</div>
+      <div>Fuel: <strong>£${fuelLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
+      <div>Electricity: <strong>£${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
+      <div style="margin-top:0.4rem;">Avg price: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
+    </div>
+    <div class="section-heading">Performance</div>
+    <div class="stat-card">
+      <div>Efficiency by journey type</div>
       <div style="height:140px; position:relative; margin-top:0.4rem;">
         <canvas id="journeyChart"></canvas>
       </div>
-      <div style="margin-top:0.8rem;">Efficiency trend (recent fills)</div>
+    </div>
+    <div class="stat-card">
+      <div>Efficiency trend (last 10 segments)</div>
       <div style="height:140px; position:relative; margin-top:0.4rem;">
         <canvas id="trendChart"></canvas>
       </div>
-      <div style="margin-top:0.4rem;">Efficiency by fuel type & brand</div>
-      <div class="small" style="margin-top:0.2rem;">${Object.keys(typeOverallAvgs).map(t => '<strong>' + t + ' overall: ' + typeOverallAvgs[t].toFixed(1) + ' MPG</strong>').join(' · ') || ''}</div>
-      <div style="height:160px; position:relative; margin-top:0.4rem;">
-        <canvas id="fuelChart"></canvas>
-      </div>
-      <div class="small" id="fuelTypeStatsLine">${Object.keys(fuelEffAvgs).length ? Object.entries(fuelEffAvgs).map(([t,a]) => t + ': ' + a.toFixed(1) + ' MPG').join(' · ') : 'No fuel-type efficiency data yet.'}</div>
-      <div class="small" style="margin-top:0.3rem;">${adjustedLine || 'Need journey type on fills for adjusted comparison.'}</div>
     </div>
-      <div style="margin-top:0.8rem;">Efficiency by temperature</div>
+    <div class="stat-card">
+      <div>Efficiency by temperature</div>
       <div style="height:140px; position:relative; margin-top:0.4rem;">
         <canvas id="tempChart"></canvas>
       </div>
       <div class="small" style="margin-top:0.3rem;">${tempNote || 'No temperature comparison yet.'}</div>
-    <div style="margin-top:0.6rem;" class="small">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
+    </div>
+    <div class="stat-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Efficiency by fuel type & brand</span>
+        <button class="secondary" id="toggleFuelChart" style="padding:0.3rem 0.6rem; font-size:0.8rem; min-height:auto;">Show all</button>
+      </div>
+      <div class="small" style="margin-top:0.2rem;">${Object.keys(typeOverallAvgs).map(t => '<strong>' + t + ' overall: ' + typeOverallAvgs[t].toFixed(1) + ' MPG</strong>').join(' · ') || ''}</div>
+      <div id="fuelChartContainer" style="height:160px; position:relative; margin-top:0.4rem;">
+        <canvas id="fuelChart"></canvas>
+      </div>
+      <div class="small" id="fuelTypeStatsLine"></div>
+    </div>
+    <div class="section-heading">Usage</div>
+    <div class="stat-card">
+      <div>Distance since last full: <strong>${distSinceLast}</strong></div>
+      <div class="small" style="margin-top:0.4rem;">${logs.length} total logs · Partial fills roll forward · Reset flags mark gaps but data continues to accumulate.</div>
+    </div>
   `;
+
+  // Fuel chart toggle
+  let fuelExpanded = false;
+  const allFuelKeys = Object.keys(adjustedAvgs).sort((a, b) => adjustedAvgs[b] - adjustedAvgs[a]);
+  function renderFuelChart(expanded) {
+    const keys = expanded ? allFuelKeys : allFuelKeys.slice(0, 5);
+    if (window._fuelChart) window._fuelChart.destroy();
+    const fCtx = document.getElementById('fuelChart');
+    if (fCtx && keys.length) {
+      const height = Math.max(160, keys.length * 36);
+      document.getElementById('fuelChartContainer').style.height = height + 'px';
+      window._fuelChart = new Chart(fCtx, {
+        type: 'bar',
+        data: {
+          labels: keys,
+          datasets: [{ label: 'Adjusted MPG', data: keys.map(k => adjustedAvgs[k]), backgroundColor: '#a78bfa' }]
+        },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true }, y: { ticks: { autoSkip: false } } }, responsive: true, maintainAspectRatio: false }
+      });
+    }
+    document.getElementById('fuelTypeStatsLine').textContent = keys.map(k => k + ' ' + adjustedAvgs[k].toFixed(1)).join(' · ');
+    document.getElementById('toggleFuelChart').textContent = expanded ? 'Show top 5' : 'Show all';
+  }
+  renderFuelChart(false);
+  document.getElementById('toggleFuelChart').addEventListener('click', () => {
+    fuelExpanded = !fuelExpanded;
+    renderFuelChart(fuelExpanded);
+  });
 
   // Journey type bar chart
   const jLabels = ['Urban','Mixed','Highway'];
@@ -1543,20 +1587,7 @@ function renderStats() {
     });
   }
 
-  // Fuel type efficiency chart
-  if (window._fuelChart) window._fuelChart.destroy();
-  const fCtx = document.getElementById('fuelChart');
-  if (fCtx && Object.keys(adjustedAvgs).length) {
-    const types = Object.keys(adjustedAvgs).sort((a, b) => adjustedAvgs[b] - adjustedAvgs[a]);
-    window._fuelChart = new Chart(fCtx, {
-      type: 'bar',
-      data: {
-        labels: types,
-        datasets: [{ label: 'Adjusted MPG', data: types.map(t => adjustedAvgs[t]), backgroundColor: '#a78bfa' }]
-      },
-      options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true }, y: { ticks: { autoSkip: false } } }, responsive: true, maintainAspectRatio: false }
-    });
-  }
+  // Fuel chart is rendered by the toggle function above
 }
 
 function renderHistory() {
