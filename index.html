@@ -468,7 +468,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v8.3 · corridor search along route · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v8.4 · 7-mile corridor + full cost results · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1964,12 +1964,15 @@ async function planJourney() {
   const route = await routeDistance(startGeo.lat, startGeo.lon, endGeo.lat, endGeo.lon);
   if (!route.km) { document.getElementById('results').innerHTML = '<div class="loading">Could not route.</div>'; return; }
 
-  // Sample points along the route and fetch stations near each (corridor search)
+  // Sample points every 7 miles along the route
   const corridorMiles = 5;
+  const sampleIntervalMiles = 7;
   const samplePoints = [];
   if (route.geometry && route.geometry.coordinates) {
     const coords = route.geometry.coordinates;
-    const step = Math.max(1, Math.floor(coords.length / 6));
+    const totalMiles = route.km * 0.621371;
+    const numSamples = Math.max(2, Math.ceil(totalMiles / sampleIntervalMiles));
+    const step = Math.max(1, Math.floor(coords.length / numSamples));
     for (let i = 0; i < coords.length; i += step) {
       samplePoints.push({ lat: coords[i][1], lon: coords[i][0] });
     }
@@ -1986,30 +1989,39 @@ async function planJourney() {
   }
   const stations = allStations;
 
-  // Score stations by detour cost
+  // Score stations: fill cost + detour cost
+  const litresToFill = Math.max(0, tank - fuelNow);
   const rangeKm = (fuelNow / efficiency) * 100;
   const scored = [];
-  for (const s of stations.slice(0, 15)) {
+  for (const s of stations.slice(0, 20)) {
     const toStation = await routeDistance(startGeo.lat, startGeo.lon, s.lat, s.lon);
     const fromStation = await routeDistance(s.lat, s.lon, endGeo.lat, endGeo.lon);
-    const detourKm = (toStation.km + fromStation.km) - route.km;
-    const detourCost = (detourKm / 100) * efficiency * s.price;
+    const detourKm = Math.max(0, (toStation.km + fromStation.km) - route.km);
+    const detourLitres = (detourKm / 100) * efficiency;
+    const detourCost = detourLitres * s.price;
+    const fillCost = litresToFill * s.price;
+    const totalCost = fillCost + detourCost;
     const canReach = toStation.km <= rangeKm;
-    scored.push({ ...s, detourKm: detourKm.toFixed(1), detourCost: detourCost.toFixed(2), canReach, totalKm: (toStation.km + fromStation.km).toFixed(1) });
+    const ageHours = s.priceUpdated ? (Date.now() - new Date(s.priceUpdated).getTime()) / 3600000 : null;
+    scored.push({ ...s, detourKm, detourCost, fillCost, totalCost, canReach, ageHours, litresToFill });
   }
-  scored.sort((a, b) => a.price - b.price);
+  scored.sort((a, b) => a.totalCost - b.totalCost);
 
   const container = document.getElementById('results');
   if (!scored.length) { container.innerHTML = '<div class="loading">No stations found along route.</div>'; return; }
-  let html = `<div class="results-summary">Route: ${route.km.toFixed(0)} km · ${Math.round(route.minutes)} min · Range: ~${rangeKm.toFixed(0)} km</div>`;
-  html += scored.map(s => `
+  let html = `<div class="results-summary">Route: ${route.km.toFixed(0)} km · ${Math.round(route.minutes)} min · Fill: ${litresToFill.toFixed(0)} L · Range: ~${rangeKm.toFixed(0)} km</div>`;
+  html += scored.map((s, i) => `
     <div class="station ${s.canReach ? '' : 'muted'}">
-      <strong>${s.name}</strong> · £${s.price.toFixed(3)}/L
-      <div class="small">Detour: ${s.detourKm} km · Detour cost: £${s.detourCost} · ${s.canReach ? 'Reachable' : 'Out of range'}</div>
+      <div style="display:flex; justify-content:space-between;">
+        <strong>${s.name}</strong>
+        <span style="color:var(--green); font-weight:700;">£${s.totalCost.toFixed(2)}</span>
+      </div>
+      <div class="small">${s.brand || ''} · £${s.price.toFixed(3)}/L · Fill £${s.fillCost.toFixed(2)} + detour £${s.detourCost.toFixed(2)}</div>
+      <div class="small">Detour: ${s.detourKm.toFixed(1)} km · ${s.canReach ? 'Reachable' : 'Out of range'} ${s.ageHours != null ? '· Price ' + Math.round(s.ageHours) + 'h old' : ''}</div>
     </div>
   `).join('');
   container.innerHTML = html;
-  showJourneyOnMap(startGeo, endGeo, route.geometry, scored.filter(s => s.canReach));
+  showJourneyOnMap(startGeo, endGeo, route.geometry, scored.filter(s => s.canReach).slice(0, 10));
 }
 
 document.getElementById('calcBtn').addEventListener('click', calculate);
