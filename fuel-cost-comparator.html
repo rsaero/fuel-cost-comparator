@@ -427,7 +427,7 @@
         </select>
       </div>
       <div class="section-heading">Backup</div>
-      <button class="secondary" id="exportData">Export data</button>
+      <button class="secondary" id="setupAutoBackup">Enable auto-backup</button>
       <button class="secondary" id="importData">Import data</button>
       <input type="file" id="importFile" accept=".json" style="display:none;">
       <div class="section-heading">Data</div>
@@ -1167,6 +1167,7 @@ async function saveLog() {
     alert('Log saved (on this device only)');
   }
   localStorage.setItem('fuelLogs', JSON.stringify(logs));
+  writeAutoBackup();
   // clear non-date fields
   ['logOdo','logQty','logPrice','logLoc','logSpeed','logSoc'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('logJourney').value = '';
@@ -1743,7 +1744,7 @@ function importData(file) {
   reader.readAsText(file);
 }
 
-document.getElementById('exportData').addEventListener('click', exportData);
+document.getElementById('setupAutoBackup').addEventListener('click', setupAutoBackup);
 document.getElementById('importData').addEventListener('click', () => document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change', e => {
   if (e.target.files[0]) importData(e.target.files[0]);
