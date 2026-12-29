@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.8 · fuel type overall + brand bars · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.9 · journey-controlled fuel comparison · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1288,7 +1288,42 @@ function renderStats() {
     tempNote = 'Temperature data present. Need segments in at least two bands for a comparison.';
   }
 
-  // Efficiency by fuel type + brand, plus overall per type
+  // Controlled for journey type: efficiency by fuel+brand within each journey type
+  const controlled = {};
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    if (dist <= 0 || !curr.journey) continue;
+    const segFuel = fuelLogs.filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo);
+    const byKey = {};
+    segFuel.forEach(l => {
+      if (!l.fuelType || !l.qty) return;
+      const key = (l.fuelType || '') + ' · ' + (l.brand || 'Unknown');
+      if (!byKey[key]) byKey[key] = 0;
+      byKey[key] += l.qty;
+    });
+    const totalFuel = Object.values(byKey).reduce((a,b)=>a+b, 0);
+    if (totalFuel <= 0) continue;
+    const mpg = dist / (totalFuel / 4.546);
+    const dominant = Object.entries(byKey).sort((a,b) => b[1] - a[1])[0][0];
+    const jt = curr.journey;
+    if (!controlled[jt]) controlled[jt] = {};
+    if (!controlled[jt][dominant]) controlled[jt][dominant] = [];
+    controlled[jt][dominant].push(mpg);
+  }
+  // Build summary text
+  let controlledNote = '';
+  const jtOrder = ['urban','mixed','highway'];
+  const lines = [];
+  jtOrder.forEach(jt => {
+    if (!controlled[jt]) return;
+    const entries = Object.entries(controlled[jt])
+      .filter(([,arr]) => arr.length >= 1)
+      .map(([k, arr]) => k + ' ' + (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1));
+    if (entries.length) lines.push(jt.charAt(0).toUpperCase() + jt.slice(1) + ': ' + entries.join(', '));
+  });
+  if (lines.length) controlledNote = 'Controlled for journey type — ' + lines.join(' · ');
   const fuelEff = {};
   const typeOverall = {};
   for (let i = 1; i < fulls.length; i++) {
@@ -1360,6 +1395,7 @@ function renderStats() {
         <canvas id="fuelChart"></canvas>
       </div>
       <div class="small" id="fuelTypeStatsLine">${Object.keys(fuelEffAvgs).length ? Object.entries(fuelEffAvgs).map(([t,a]) => t + ': ' + a.toFixed(1) + ' MPG').join(' · ') : 'No fuel-type efficiency data yet.'}</div>
+      <div class="small" style="margin-top:0.3rem;">${controlledNote || 'Need journey type on fills for controlled comparison.'}</div>
     </div>
       <div style="margin-top:0.8rem;">Efficiency by temperature</div>
       <div style="height:140px; position:relative; margin-top:0.4rem;">
