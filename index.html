@@ -1245,6 +1245,23 @@ function renderStats() {
     }
   }
 
+  // Savings vs own average price (option 3)
+  // NOTE: Later switch to option 1 — capture alternatives at log time for true journey-aware savings.
+  let savings = 0;
+  if (fuelQty > 0 && avgFuelPrice !== '—') {
+    const avgPrice = parseFloat(avgFuelPrice);
+    fuelLogs.forEach(l => {
+      if (l.qty && l.price) {
+        const paidPerL = l.price / l.qty;
+        savings += (avgPrice - paidPerL) * l.qty;
+      }
+    });
+  }
+  const savingsText = savings !== 0 ? (savings >= 0 ? '+' : '−') + '£' + Math.abs(savings).toFixed(2) : '—';
+  const savingsNote = savings !== 0
+    ? (savings >= 0 ? 'Saved' : 'Spent extra') + ' vs your average price paid.'
+    : 'Need more fuel logs.';
+
   // Cost per mile
   const costPerMile = totalDist > 0 ? '£' + (totalSpent / totalDist).toFixed(2) : '—';
 
@@ -1512,6 +1529,11 @@ function renderStats() {
         <div>Electricity: <strong>£${chargeLogs.reduce((s,l)=>s+(l.price||0),0).toFixed(2)}</strong></div>
         <div class="small" style="margin-top:0.3rem;">Avg: ${avgFuelPrice !== '—' ? avgFuelPrice + ' /L' : '—'} ${avgChargePrice !== '—' ? '· ' + avgChargePrice + ' /kWh' : ''}</div>
       </div>
+    </div>
+    <div class="stat-card">
+      <h3>Savings vs your average price</h3>
+      <div class="value">${savingsText}</div>
+      <div class="small">${savingsNote}</div>
     </div>
     <div class="stat-card">
       <div>Cost per mile trend</div>
