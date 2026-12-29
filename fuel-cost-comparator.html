@@ -1964,10 +1964,27 @@ async function planJourney() {
   const route = await routeDistance(startGeo.lat, startGeo.lon, endGeo.lat, endGeo.lon);
   if (!route.km) { document.getElementById('results').innerHTML = '<div class="loading">Could not route.</div>'; return; }
 
-  // Fetch stations near midpoint
-  const midLat = (startGeo.lat + endGeo.lat) / 2;
-  const midLon = (startGeo.lon + endGeo.lon) / 2;
-  const stations = await fetchStations(midLat, midLon, Math.max(route.km / 2, 20), fuelCode) || [];
+  // Sample points along the route and fetch stations near each (corridor search)
+  const corridorMiles = 5;
+  const samplePoints = [];
+  if (route.geometry && route.geometry.coordinates) {
+    const coords = route.geometry.coordinates;
+    const step = Math.max(1, Math.floor(coords.length / 6));
+    for (let i = 0; i < coords.length; i += step) {
+      samplePoints.push({ lat: coords[i][1], lon: coords[i][0] });
+    }
+  }
+  if (!samplePoints.length) samplePoints.push(startGeo, endGeo);
+  const allStations = [];
+  const seen = new Set();
+  for (const pt of samplePoints) {
+    const batch = await fetchStations(pt.lat, pt.lon, corridorMiles, fuelCode) || [];
+    batch.forEach(s => {
+      const key = s.lat.toFixed(4) + ',' + s.lon.toFixed(4);
+      if (!seen.has(key)) { seen.add(key); allStations.push(s); }
+    });
+  }
+  const stations = allStations;
 
   // Score stations by detour cost
   const rangeKm = (fuelNow / efficiency) * 100;
