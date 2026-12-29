@@ -468,7 +468,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v8.7 · sample button on empty stats · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v8.8 · journey map markers + click · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -2047,7 +2047,14 @@ async function planJourney() {
     </div>`;
   }).join('');
   container.innerHTML = html;
-  showJourneyOnMap(startGeo, endGeo, route.geometry, top.filter(s => s.canReach).slice(0, 10));
+  document.querySelectorAll('#results .station').forEach(el => {
+    el.addEventListener('click', () => {
+      const lat = parseFloat(el.dataset.lat);
+      const lon = parseFloat(el.dataset.lon);
+      if (!isNaN(lat) && !isNaN(lon)) map.setView([lat, lon], 15);
+    });
+  });
+  showJourneyOnMap(startGeo, endGeo, route.geometry, top);
 }
 
 document.getElementById('calcBtn').addEventListener('click', calculate);
