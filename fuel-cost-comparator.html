@@ -1288,7 +1288,7 @@ function renderStats() {
     tempNote = 'Temperature data present. Need segments in at least two bands for a comparison.';
   }
 
-  // Efficiency by fuel type (from full-to-full segments)
+  // Efficiency by fuel type + brand (from full-to-full segments)
   const fuelEff = {};
   for (let i = 1; i < fulls.length; i++) {
     const prev = fulls[i-1];
@@ -1296,23 +1296,24 @@ function renderStats() {
     const dist = curr.odo - prev.odo;
     if (dist <= 0) continue;
     const segFuel = fuelLogs.filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo);
-    const byType = {};
+    const byKey = {};
     segFuel.forEach(l => {
       if (!l.fuelType || !l.qty) return;
-      if (!byType[l.fuelType]) byType[l.fuelType] = 0;
-      byType[l.fuelType] += l.qty;
+      const brand = l.brand || 'Unknown';
+      const key = l.fuelType + ' · ' + brand;
+      if (!byKey[key]) byKey[key] = 0;
+      byKey[key] += l.qty;
     });
-    const totalFuel = Object.values(byType).reduce((a,b)=>a+b, 0);
+    const totalFuel = Object.values(byKey).reduce((a,b)=>a+b, 0);
     if (totalFuel <= 0) continue;
-    // Attribute segment efficiency to the dominant fuel type
-    const dominant = Object.entries(byType).sort((a,b) => b[1] - a[1])[0][0];
+    const dominant = Object.entries(byKey).sort((a,b) => b[1] - a[1])[0][0];
     const mpg = dist / (totalFuel / 4.546);
     if (!fuelEff[dominant]) fuelEff[dominant] = [];
     fuelEff[dominant].push(mpg);
   }
   const fuelEffAvgs = {};
-  for (const [type, arr] of Object.entries(fuelEff)) {
-    if (arr.length) fuelEffAvgs[type] = arr.reduce((a,b)=>a+b,0) / arr.length;
+  for (const [key, arr] of Object.entries(fuelEff)) {
+    if (arr.length) fuelEffAvgs[key] = arr.reduce((a,b)=>a+b,0) / arr.length;
   }
 
   el.innerHTML = `
