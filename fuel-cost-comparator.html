@@ -437,7 +437,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v7.5 · cost cards side-by-side + cost trend · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v7.6 · performance residual card · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -467,6 +467,10 @@
 // Use the selected fill-up type (or vehicle type if not hybrid) to decide whether to suggest
 // a fuel station or a charging station.
 //
+// PERFORMANCE RESIDUAL NOTE:
+// Current residual controls for journey type only.
+// Later: add temperature and fuel type/brand to the expected-MPG model,
+// and consider a residual trend chart (option 3) over time.
 // MANUFACTURER API NOTE:
 // Connected-car data is available mainly via aggregators (Smartcar, High Mobility,
 // AnyCarAPI, Echoes) rather than direct OEM APIs. Aggregators normalise odometer,
@@ -1449,6 +1453,33 @@ function renderStats() {
     ? 'Journey-adjusted: ' + Object.entries(adjustedAvgs).map(([k,v]) => k + ' ' + v.toFixed(1)).join(' · ')
     : '';
 
+  // Performance residual (actual vs expected for journey type)
+  let residual = null;
+  const jtAvgs = {};
+  for (const [jt, fuels] of Object.entries(controlled)) {
+    const all = Object.values(fuels).flat();
+    if (all.length) jtAvgs[jt] = all.reduce((a,b)=>a+b,0) / all.length;
+  }
+  const residuals = [];
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    if (dist <= 0) continue;
+    const segFuel = fuelLogs.filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo);
+    const totalFuel = segFuel.reduce((s,l) => s + (l.qty||0), 0);
+    if (totalFuel <= 0) continue;
+    const actual = dist / (totalFuel / 4.546);
+    const jt = curr.journey || 'mixed';
+    const expected = jtAvgs[jt];
+    if (expected) residuals.push(actual - expected);
+  }
+  if (residuals.length) residual = residuals.reduce((a,b)=>a+b,0) / residuals.length;
+  const residualText = residual != null ? (residual >= 0 ? '+' : '') + residual.toFixed(1) + ' MPG' : '—';
+  const residualNote = residual != null
+    ? (residual >= 0 ? 'Better' : 'Worse') + ' than expected for the recorded journey types.'
+    : 'Need more data with journey types.';
+
   el.innerHTML = `
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1rem;">
       <div class="stat-card" style="margin-bottom:0;">
@@ -1461,7 +1492,10 @@ function renderStats() {
       </div>
     </div>
     <div class="stat-card">
-      <h3>Estimated ranges</h3>
+      <h3>Performance vs conditions</h3>
+      <div class="value">${residualText}</div>
+      <div class="small">${residualNote}</div>
+    </div>
       <div>Full tank: <strong>${fullTankRange}</strong></div>
       <div>Current: <strong>${currentRange}</strong></div>
     </div>
