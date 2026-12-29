@@ -1259,7 +1259,21 @@ function renderStats() {
   const logs = getLogs().sort((a,b) => new Date(a.date) - new Date(b.date));
   const el = document.getElementById('statsContent');
   if (!logs.length) {
-    el.innerHTML = `<div class="empty-state">No logs yet.<br>Add your first fill-up to see statistics.<br><button class="primary" onclick="document.querySelector('.tab[data-view=\\'logView\\']').click()">Add a fill-up</button></div>`;
+    el.innerHTML = `<div class="empty-state">No logs yet.<br>Add your first fill-up to see statistics.<br><button class="primary" onclick="document.querySelector('.tab[data-view=\\'logView\\']').click()" style="margin-top:0.5rem;">Add a fill-up</button><br><button class="secondary" id="loadSampleStats" style="margin-top:0.5rem;">Load sample diesel data</button></div>`;
+    document.getElementById('loadSampleStats')?.addEventListener('click', async () => {
+      if (!confirm('Replace current logs with sample UK diesel data?')) return;
+      try {
+        const res = await fetch('./sample-diesel-logs.json');
+        if (!res.ok) throw new Error('Sample file not found');
+        const data = await res.json();
+        localStorage.setItem('fuelLogs', JSON.stringify(data));
+        alert('Sample data loaded.');
+        renderStats();
+        renderHistory();
+      } catch (e) {
+        alert('Could not load sample data: ' + e.message);
+      }
+    });
     return;
   }
   const opts = loadOptions();
