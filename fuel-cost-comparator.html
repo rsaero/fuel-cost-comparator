@@ -87,8 +87,9 @@
     border-radius: 0 0 3px 3px;
   }
   main { flex: 1; display: flex; overflow: hidden; padding-bottom: 64px; }
-  #statsView, #historyView, #optionsView, #logView { padding: 0 0.75rem; }
+  #searchView, #logView, #historyView, #optionsView, #statsView { flex: 1; display: none; overflow: auto; }
   #searchView.active, #logView.active, #historyView.active, #optionsView.active, #statsView.active { display: block; }
+  #statsView, #historyView, #optionsView, #logView { padding: 0 0.75rem; box-sizing: border-box; }
   #map { height: 32vh; min-height: 180px; position: sticky; top: 0; z-index: 20; }
   .controls {
     padding: 1.1rem;
@@ -436,7 +437,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v7.2 · side padding + card spacing · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v7.3 · fix bleed + spacing · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1449,7 +1450,7 @@ function renderStats() {
     : '';
 
   el.innerHTML = `
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1rem;">
       <div class="stat-card" style="margin-bottom:0;">
         <h3>Total Average Efficiency</h3>
         <div class="value">${overallEfficiency}</div>
