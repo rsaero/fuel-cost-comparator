@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v6.1 · fix stats script error · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v6.2 · fix controlledNote reference · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1412,7 +1412,7 @@ function renderStats() {
         <canvas id="fuelChart"></canvas>
       </div>
       <div class="small" id="fuelTypeStatsLine">${Object.keys(fuelEffAvgs).length ? Object.entries(fuelEffAvgs).map(([t,a]) => t + ': ' + a.toFixed(1) + ' MPG').join(' · ') : 'No fuel-type efficiency data yet.'}</div>
-      <div class="small" style="margin-top:0.3rem;">${controlledNote || 'Need journey type on fills for controlled comparison.'}</div>
+      <div class="small" style="margin-top:0.3rem;">${adjustedLine || 'Need journey type on fills for adjusted comparison.'}</div>
     </div>
       <div style="margin-top:0.8rem;">Efficiency by temperature</div>
       <div style="height:140px; position:relative; margin-top:0.4rem;">
