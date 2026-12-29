@@ -1747,7 +1747,9 @@ function importData(file) {
   reader.readAsText(file);
 }
 
-document.getElementById('setupAutoBackup').addEventListener('click', setupAutoBackup);
+document.getElementById('optTheme').addEventListener('change', e => {
+  document.documentElement.setAttribute('data-theme', e.target.value);
+});
 document.getElementById('importData').addEventListener('click', () => document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change', e => {
   if (e.target.files[0]) importData(e.target.files[0]);
