@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.2 · temperature efficiency comparison · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.3 · fix stats script error · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1240,10 +1240,10 @@ function renderStats() {
   let tempNote = '';
   const coldSegs = [];
   const mildSegs = [];
-  const fulls = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
-  for (let i = 1; i < fulls.length; i++) {
-    const prev = fulls[i-1];
-    const curr = fulls[i];
+  const fullsForTemp = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  for (let i = 1; i < fullsForTemp.length; i++) {
+    const prev = fullsForTemp[i-1];
+    const curr = fullsForTemp[i];
     const dist = curr.odo - prev.odo;
     const fuel = fuelLogs
       .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
