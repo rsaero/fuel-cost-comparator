@@ -381,7 +381,7 @@
       <p class="note">Settings are saved in your browser. Efficiency unit changes how the main form displays and interprets values.<br>
       <strong>Note:</strong> Vehicle picker currently uses FuelEconomy.gov (US EPA) figures. Future versions should prefer official UK WLTP numbers where available.<br>
       Sample data is for testing only and will replace your current logs.</p>
-      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.1 · rank by price only · 29 Dec 2026</footer>
+      <footer class="version-footer" style="display:block; margin-top:2rem;">v5.2 · temperature efficiency comparison · 29 Dec 2026</footer>
     </div>
   </div>
 </main>
@@ -1236,18 +1236,31 @@ function renderStats() {
     }
   }
 
-  // Simple temperature vs efficiency note
+  // Temperature vs efficiency — compare average MPG of cold vs mild segments
   let tempNote = '';
-  const withTemp = logs.filter(l => l.temp != null && l.full && l.odo);
-  if (withTemp.length >= 6) {
-    const cold = withTemp.filter(l => l.temp < 10);
-    const mild = withTemp.filter(l => l.temp >= 10);
-    if (cold.length >= 2 && mild.length >= 2) {
-      // Rough efficiency proxy: higher qty for similar distance suggests lower efficiency in cold
-      const coldAvgTemp = (cold.reduce((s,l) => s + l.temp, 0) / cold.length).toFixed(1);
-      const mildAvgTemp = (mild.reduce((s,l) => s + l.temp, 0) / mild.length).toFixed(1);
-      tempNote = `Temperature note: ${cold.length} cold fills (avg ${coldAvgTemp}°C) and ${mild.length} milder fills (avg ${mildAvgTemp}°C). More data will refine the efficiency difference.`;
-    }
+  const coldSegs = [];
+  const mildSegs = [];
+  const fulls = logs.filter(l => l.full && l.odo).sort((a,b) => a.odo - b.odo);
+  for (let i = 1; i < fulls.length; i++) {
+    const prev = fulls[i-1];
+    const curr = fulls[i];
+    const dist = curr.odo - prev.odo;
+    const fuel = fuelLogs
+      .filter(l => l.odo && l.odo > prev.odo && l.odo <= curr.odo)
+      .reduce((s,l) => s + (l.qty||0), 0);
+    if (dist <= 0 || fuel <= 0 || curr.temp == null) continue;
+    const mpg = dist / (fuel / 4.546);
+    if (curr.temp < 10) coldSegs.push(mpg);
+    else mildSegs.push(mpg);
+  }
+  if (coldSegs.length >= 2 && mildSegs.length >= 2) {
+    const coldAvg = coldSegs.reduce((a,b)=>a+b,0) / coldSegs.length;
+    const mildAvg = mildSegs.reduce((a,b)=>a+b,0) / mildSegs.length;
+    const diff = ((coldAvg - mildAvg) / mildAvg * 100).toFixed(0);
+    const colder = coldAvg < mildAvg ? 'lower' : 'higher';
+    tempNote = `Cold conditions (<10°C): ${coldAvg.toFixed(1)} MPG avg (${coldSegs.length} segments). Mild (≥10°C): ${mildAvg.toFixed(1)} MPG avg (${mildSegs.length} segments). Cold is about ${Math.abs(diff)}% ${colder}.`;
+  } else if (coldSegs.length || mildSegs.length) {
+    tempNote = `Temperature data present (${coldSegs.length} cold, ${mildSegs.length} mild segments). Need at least 2 of each for a comparison.`;
   }
 
   // Per fuel type summary
